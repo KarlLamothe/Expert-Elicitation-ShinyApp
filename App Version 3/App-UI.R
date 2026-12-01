@@ -77,7 +77,7 @@ ui <- fluidPage(
                          fileInput("csv_file", "Upload Expert Responses",
                                    accept = c(".csv", "text/csv")),
                          downloadButton("download_template",
-                                        "Download Response Template",
+                                        "Download Template & Example Data",
                                         class = "btn-default btn-sm"),
                          br(),
                          helpText(tags$small(tags$b("Note: "),
@@ -143,24 +143,18 @@ ui <- fluidPage(
     card_box(tags$details(tags$summary(
       style = "cursor: pointer; font-weight: 600; 
       font-size: 18px; user-select:none;", icon("download"),"Downloads"),
-      tags$strong("Individual plots"),
       tags$div(style = "margin-bottom: 6px;"),
       downloadButton("download_participants_png", "Expert Estimates (PNG)", width = "100%"),
       tags$div(style = "margin-bottom: 6px;"),
       downloadButton("download_density_png", "Pooled Estimates (PNG)", width = "100%"),
       tags$div(style = "margin-bottom: 6px;"),
-      #downloadButton("download_hist_png", "Simulated Estimates (PNG)", width = "100%"),
-      #tags$div(style = "margin-bottom: 6px;"),
       downloadButton("download_cdf_png", "CDFs (PNG)", width = "100%"),
       tags$hr(),      
-      tags$strong("Reporting & Export"),
       tags$div(style = "margin-bottom: 6px;"),
-      downloadButton("download_summary", "Question Results (CSV)", width="100%"),
+      downloadButton("download_summary", "Elicitation Summaries (ZIP)", width="100%"),
       tags$div(style = "margin-bottom: 6px;"),
-      downloadButton("download_all_plots_zip", "Analysis Outputs (ZIP)", width="100%"),
-      tags$div(style = "margin-bottom: 6px;")#,
-      #downloadButton("download_report_html", "Facilitator Report (HTML)", width="100%")
-      )),
+      downloadButton("download_all_plots_zip", "Analysis Plots (ZIP)", width="100%"))),
+    
     actionButton("run", icon = icon("play"), "Run / Refresh Analysis",
                  class = "btn-primary btn-lg", width = "100%"),
     br(),
@@ -175,7 +169,7 @@ ui <- fluidPage(
         "Developed by Karl Lamothe, Fisheries and Oceans Canada",
         tags$br(),
         "Version 3.0.0",
-        " | Last updated: November 2026")),
+        " | Last updated: December 2026")),
     
     ############################################################################
     ############################################################################
@@ -195,13 +189,6 @@ ui <- fluidPage(
                           paste("Displays pooled group results derived from expert responses.")),
                uiOutput("question_panel_density"),
                uiOutput("plot_density_ui")),
-      
-      #tabPanel(tagList(icon("chart-bar"),"Simulated Pooled Estimates"),
-      #         value="hist",
-      #         title_card("Simulated Pooled Estimates",
-      #                    "Displays pooled outcomes generated from the selected pooling method."),
-      #         uiOutput("question_panel_hist"),
-      #         uiOutput("plot_hist_ui")),
       
       tabPanel(tagList(icon("chart-line"),"CDF"),
                title_card("Cumulative Probability",

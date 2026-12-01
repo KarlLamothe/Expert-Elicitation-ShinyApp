@@ -1,22 +1,35 @@
-############################################################################# 
-# Server
-###########################################################################
+################################################################################
+# SERVER ARCHITECTURE
+# 1. Data Sources and Ingestion
+#        - Manage elicitation data sets from:
+#            • Demo data set
+#            • User-uploaded CSV files
+#            • Google Sheets facilitator worksheet
+# 2. Input Mapping and Question Selection
+#        - Maintains:
+#            • Question identifiers
+#            • Question types
+#            • Question text
+#            • Question-specific UI elements
+# 3. Analysis Engine
+# 4. Plot Generation and Visualization
+# 5. Results Summaries and Reporting
+# 6. Downloads and Exports
+################################################################################
 server <- function(input, output, session) {
   
-  ###########################################################################
-  # DATA SOURCES AND DATA INGESTION
-  # Supports three data sources:
-  #   - Built-in demo dataset
-  #   - User-uploaded CSV files
-  #   - Google Sheets facilitator worksheet
-  ###########################################################################
+  ##############################################################################
+  ##############################################################################
+  # 1. DATA SOURCES AND DATA INGESTION
+  ##############################################################################
+  ##############################################################################
   sheet_data <- reactiveVal(NULL)
   last_refresh <- reactiveVal(NULL)
   n_participants <- reactiveVal(NULL)
   
-  ###########################################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   # GOOGLE SHEETS RETRIEVAL
-  ###########################################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   observeEvent(input$refresh_sheet, {
     tryCatch({
       dat <- read_sheet(sheet_url, sheet = "Facilitator")
@@ -30,40 +43,25 @@ server <- function(input, output, session) {
     })
   })
   
-  ############################################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   # Download response template
-  # Provides an example dataset illustrating the recommended structure for
-  # elicitation responses, including question identifiers, question text,
-  # rounds, participant estimates, and assessment confidence.
-  ############################################################################
+  # Provides an example dataset illustrating the recommended structure
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   output$download_template <- downloadHandler(
     filename = function() {
       "expert_elicitation_response_template.csv"
     },
     content = function(file) {
-      template <- data.frame(
-        Question = c(1, 1, 1, 1),
-        Question_Type = rep("probability",4),
-        Question_Text = rep(
-          "Assuming current environmental and management conditions continue, what is the probability that the target population will increase by at least 20% relative to its 2025 abundance within the next 10 years across the assessment area?",
-          4),
-        Round = c(1, 1, 2, 2),
-        Participant = c("P1", "P2", "P1", "P2"),
-        Lowest_Plausible_Pr = c(0.20, 0.30, 0.25, 0.35),
-        Best_Guess_Pr = c(0.40, 0.50, 0.50, 0.55),
-        Highest_Plausible_Pr = c(0.60, 0.75, 0.70, 0.75),
-        Assessment_Confidence = c(70, 65, 85, 75)
-      )
+      template <- demo_df
       write.csv(template, file, row.names = FALSE, na = "")
     },
     contentType = "text/csv"
   )
   
-  ###########################################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   # DATA STATUS INDICATOR
-  # Displays whether expert responses have been loaded and, when available, 
-  # reports the number of unique participants and the most recent refresh time.
-  ###########################################################################
+  # Displays whether expert responses have been loaded
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   output$refresh_status <- renderUI({
     if (is.null(last_refresh())) {
       div(style = "
@@ -107,11 +105,10 @@ server <- function(input, output, session) {
     }
   })
   
-  ###########################################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   # ACTIVE DATA SOURCE
   # Returns the currently selected dataset regardless of source
-  # All downstream analyses use this reactive object.
-  ###########################################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   raw_df <- reactive({
     req(input$data_source)
     if (identical(input$data_source, "demo")) {
@@ -137,12 +134,11 @@ server <- function(input, output, session) {
     df
   })
   
-  ############################################################################
-  # Selected Question Display
-  # Display the elicitation question above analysis outputs when a single
-  # question is selected. Question text is retrieved from the optional
-  # Question_Text column in the input dataset.
-  ############################################################################
+  ##############################################################################
+  ##############################################################################
+  # 2. QUESTION METADATA AND FILTERS
+  ##############################################################################
+  ##############################################################################
   question_metadata <- reactive({
     df <- raw_df()
     req(df)
@@ -164,6 +160,9 @@ server <- function(input, output, session) {
     }
   })
 
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+  # Question Type Resolver
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   get_question_type <- function(question_id, metadata) {
     idx <- match(question_id, metadata$Question)
     if (is.na(idx)) {
@@ -172,9 +171,7 @@ server <- function(input, output, session) {
     metadata$Question_Type[idx]
   }
   
-  # -------------------------------------------------------------------------
   # Extract question text from input data
-  # -------------------------------------------------------------------------
   selected_question_text <- reactive({
     req(length(input$question_multi) == 1)
     df <- raw_df()
@@ -193,9 +190,7 @@ server <- function(input, output, session) {
     txt[1]
   })
   
-  # -------------------------------------------------------------------------
   # Render question panels for analysis tabs
-  # -------------------------------------------------------------------------
   question_panel_ui <- reactive({
     req(length(input$question_multi) == 1)
     txt <- selected_question_text()
@@ -225,10 +220,10 @@ server <- function(input, output, session) {
   output$question_panel_cdf     <- renderUI(question_panel_ui())
   output$question_panel_summary <- renderUI(question_panel_ui())
   
-  ###############################################################################
-  # Display Options Visibility
-  ###############################################################################
-  
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+  # Analysis Question Display
+  # Displays the full elicitation question when a single question is selected.
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   output$show_display_options <- reactive({
     req(raw_df())
     df <- raw_df()
@@ -251,10 +246,7 @@ server <- function(input, output, session) {
   })
   outputOptions(output, "show_display_options", suspendWhenHidden = FALSE)
   
-  ###############################################################################
   # Beta Option Visibility
-  ###############################################################################
-  
   output$show_beta_option <- reactive({
     req(raw_df())
     df <- raw_df()
@@ -274,12 +266,9 @@ server <- function(input, output, session) {
   })
   outputOptions(output, "show_beta_option", suspendWhenHidden = FALSE)
   
-  ###########################################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   # INPUT COLUMN MAPPING
-  # Automatically detects likely question identifiers, question text,
-  # participant identifiers, elicitation values, assessment confidence,
-  # and round columns while allowing manual override.
-  ###########################################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   output$colmap_ui <- renderUI({
     req(raw_df())
     df <- raw_df()
@@ -350,11 +339,9 @@ server <- function(input, output, session) {
                           if (length(hit) > 0) hit[1] else "<none>"}))
   })
   
-  ###########################################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   # QUESTION SELECTION
-  # Generates the question filter based on the detected question column.
-  # Multiple questions may be selected simultaneously.
-  ###########################################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   output$question_filter_ui <- renderUI({
     req(raw_df(), input$col_question)
     if (identical(input$col_question, "<none>")) return(NULL)
@@ -376,33 +363,58 @@ server <- function(input, output, session) {
                 selected = "All")
   })
   
-  ###########################################################################
-  # ANALYSIS ENGINE
-  # Triggered when the user runs the analysis.
+  ###############################################################################
+  # 3. ANALYSIS ENGINE
+  # Executes expert elicitation analyses when the user clicks Run.
   # Workflow:
-  #   1. Retrieve and validate input data
-  #   2. Apply question filters
-  #   3. Detect single-round or multi-round structure
-  #   4. Generate PERT distributions
-  #   5. Calculate pooled summaries
-  #   6. Evaluate confidence-weighted pooling feasibility
-  #   7. Assemble outputs for plotting, reporting, and export
-  ###########################################################################
+  #   Input Validation
+  #     └── Verify required columns and data structure
+  #   Question Processing
+  #     └── Apply question and round filters
+  #   Analysis Dispatch
+  #     ├── Probability questions
+  #     ├── Numeric questions
+  #     ├── Yes/No questions
+  #     └── Ranking questions
+  #   Weighting Assessment
+  #     └── Evaluate Assessment Confidence availability
+  #   Results Assembly
+  #     └── Generate standardized outputs for:
+  #         • plots
+  #         • reports
+  #         • exports
+  ###############################################################################
   results <- eventReactive(input$run, {
+    
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+    # Retrieve and validate source data
+    # Standardize question handling and ensure all required columns are
+    # available before analysis begins.
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
     df <- raw_df()
     validate(need(!is.null(df), "No data available. Please upload data or select a data source."))
     req(input$col_id, input$col_lpp, input$col_bgp, input$col_hpp)
     
-    # Attach a question column if none provided
+    # Backwards compatibility:
+    # permit analysis of datasets that contain only a single question by
+    # creating a temporary question identifier.
     has_q <- !identical(input$col_question, "<none>")
     if (!has_q) {
       df <- df %>% mutate(`__Question__` = "Q1")
     }
     q_col <- if (has_q) input$col_question else "__Question__"
     
-    # -------------------------------------------------------------------------
-    # Validate input data before analysis
-    # -------------------------------------------------------------------------
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+    # Input Validation
+    #
+    # Verify:
+    #   • Required columns exist
+    #   • Elicitation bounds are valid
+    #   • Question-type-specific requirements are satisfied
+    #   • Optional Assessment Confidence and Round columns are consistent
+    #
+    # Analysis stops if validation fails.
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
     AC_col_val <- if (
       !is.null(input$col_AC) &&
       !identical(input$col_AC, "<none>")) {
@@ -446,7 +458,9 @@ server <- function(input, output, session) {
       return(NULL)
     }
     
-    # If one or more questions chosen (not "All"), filter to those
+    # Restrict analysis to user-selected questions.
+    # The underlying dataset may contain many questions, but only selected
+    # questions are carried forward into the analysis pipeline.
     if (has_q && !is.null(input$question_multi)) {
       sel <- setdiff(input$question_multi, "All")
       if (length(sel) > 0) {
@@ -455,11 +469,22 @@ server <- function(input, output, session) {
     }
     qs <- unique(df[[q_col]])
     
+    # Lookup table used to dispatch each question to the appropriate
+    # analysis workflow (probability, numeric, yes/no, ranking).
     question_types <- question_metadata()
     
-    # -------------------------------------------------------------------------
-    # Single-round analysis
-    # -------------------------------------------------------------------------
+    #############################################################################
+    # Single-Round Analysis
+    # Each question is analyzed independently.
+    # Workflow:
+    #   Question
+    #      ↓
+    #   Detect question type
+    #      ↓
+    #   Run appropriate summarization routine
+    #      ↓
+    #   Store standardized result object
+    #############################################################################
     if (is.null(round_col_val)) {
       res_list <- lapply(qs, function(q) {
         
@@ -467,6 +492,9 @@ server <- function(input, output, session) {
         df_q <- df %>%
           filter(.data[[q_col]] == q)
         
+        # Dispatch analysis according to question type.
+        # Each summarization function returns a common result structure
+        # used later for reporting and visualization.
         if (q_type == "yesno") {
           
           summarize_question_yesno(
@@ -507,9 +535,16 @@ server <- function(input, output, session) {
       })
       names(res_list) <- as.character(qs)
       
-      # -------------------------------------------------------------------------
-      # Multi-round analysis
-      # -------------------------------------------------------------------------
+      #############################################################################
+      # Multi-Round Analysis
+      # Structure:
+      #   Question
+      #      └── Round 1
+      #      └── Round 2
+      #      └── ...
+      # Each round is analyzed independently while preserving its association
+      # with the parent question.
+      #############################################################################
     } else {
       
       res_list <- lapply(qs, function(q) {
@@ -518,6 +553,7 @@ server <- function(input, output, session) {
           filter(.data[[q_col]] == q)
         rounds_q <- sort(unique(df_q[[round_col_val]]))
         round_results <- lapply(rounds_q, function(r) {
+          # Isolate responses for a single question-round combination.
           df_qr <- df_q %>%
             filter(.data[[round_col_val]] == r)
           
@@ -567,10 +603,14 @@ server <- function(input, output, session) {
       names(res_list) <- as.character(qs)
     }
     
-    # -------------------------------------------------------------------------
-    # Identify questions/rounds for which Assessment Confidence weighting
-    # is unavailable
-    # -------------------------------------------------------------------------
+    #############################################################################
+    # Assessment Confidence Diagnostics
+    # Determine whether confidence-weighted pooling can be calculated.
+    # Weighting is unavailable when:
+    #   • fewer than two experts report Assessment Confidence
+    #   • all reported confidence values are zero
+    # Equal-weight results remain available regardless.
+    #############################################################################
     
     # Only assess AC availability when an AC column was supplied
     if (!is.null(AC_col_val)) {
@@ -578,10 +618,7 @@ server <- function(input, output, session) {
       affected_all_zero <- character(0)
       if (is.null(round_col_val)) {
         
-        # ==============================================================
-        # SINGLE-ROUND DATA
-        # ==============================================================
-        
+        # Evaluate Assessment Confidence availability for single-round analyses.
         for (q in names(res_list)) {
           result_q <- res_list[[q]]
           if (!isTRUE(result_q$AC_available)) {
@@ -598,10 +635,8 @@ server <- function(input, output, session) {
         
       } else {
         
-        # ==============================================================
-        # MULTI-ROUND DATA
-        # ==============================================================
-        
+        # Evaluate Assessment Confidence availability separately for each
+        # Question × Round combination.
         for (q in names(res_list)) {
           for (r in names(res_list[[q]])) {
             result_qr <- res_list[[q]][[r]]
@@ -616,11 +651,11 @@ server <- function(input, output, session) {
         }
       }
       
-      
-      # ---------------------------------------------------------------
-      # Fewer than two Assessment Confidence responses
-      # ---------------------------------------------------------------
-      
+      #############################################################################
+      # User Notifications
+      # Inform users when Assessment Confidence-weighted results cannot be
+      # be calculated for one or more analyses.
+      #############################################################################
       if (length(affected_fewer_than_two) > 0) {
         showNotification(paste0(
             "Assessment Confidence-weighted results are unavailable for ",
@@ -629,10 +664,6 @@ server <- function(input, output, session) {
             "Equal-weight results remain available."),  type = "warning",
           duration = 10)
       }
-      
-      # ---------------------------------------------------------------
-      # All reported Assessment Confidence values are zero
-      # ---------------------------------------------------------------
       
       if (length(affected_all_zero) > 0) {
         showNotification(
@@ -644,15 +675,24 @@ server <- function(input, output, session) {
       }
     }
     
-    # -------------------------------------------------------------------------
-    # Bind results for plotting, summaries, and downloads
-    # -------------------------------------------------------------------------
+    ###############################################################################
+    # RESULTS ASSEMBLY
+    # Convert nested analysis outputs into flat data frames used throughout
+    # the application:
+    #   Question -> Result
+    #   Question -> Round -> Result
+    #
+    # Outputs include:
+    #   - summary statistics
+    #   - pooled distributions
+    #   - individual distributions
+    #   - cumulative distributions
+    #   - simulation samples
+    ###############################################################################
     
     if (is.null(round_col_val)) {
-      # ==============================================================
-      # SINGLE-ROUND DATA
-      # Preserve the original structure
-      # ==============================================================
+      
+      # Flatten Question -> Result outputs into plotting and reporting tables.
       summary_all <- bind_rows(lapply(res_list, `[[`, "summary"))
       ranking_summary_all <- bind_rows(lapply(names(res_list), function(q) {
           obj <- res_list[[q]]
@@ -690,11 +730,9 @@ server <- function(input, output, session) {
           tibble(Question = q, samples = res_list[[q]]$samples)
         }))
     } else {
-      # ==============================================================
-      # MULTI-ROUND DATA
-      # Flatten Question -> Round -> Result into data frames
-      # ==============================================================
       
+      # Flatten nested Question -> Round -> Result outputs while preserving
+      # round information for faceting, reporting, and round comparisons.
       summary_all <- bind_rows(
         lapply(names(res_list), function(q) {
           bind_rows(lapply(names(res_list[[q]]), function(rnd) {
@@ -771,21 +809,12 @@ server <- function(input, output, session) {
           bind_rows(lapply(names(res_list[[q]]), function(rnd) {
             extract_facet(res_list[[q]][[rnd]], "cdf_individual", rnd)}))}))
 
-      # Add round-specific facet labels
-      plot_objects <- c(
-        "dens_mix_all",
-        "dens_mix_w_all",
-        "dens_ind_all",
-        "beta_all",
-        "beta_w_all",
-        "cdf_mix_all",
-        "cdf_mix_w_all",
-        "cdf_emp_all",
-        "cdf_emp_w_all",
-        "cdf_beta_all",
-        "cdf_beta_w_all",
-        "cdf_ind_all"
-      )
+      # Create descriptive Question × Round labels used across all
+      # multi-round visualizations.
+      plot_objects <- c("dens_mix_all", "dens_mix_w_all", "dens_ind_all",
+                        "beta_all", "beta_w_all",
+                        "cdf_mix_all", "cdf_mix_w_all", "cdf_emp_all",
+                        "cdf_emp_w_all", "cdf_beta_all", "cdf_beta_w_all", "cdf_ind_all")
       
       for (obj in plot_objects) {
         tmp <- get(obj)
@@ -803,9 +832,12 @@ server <- function(input, output, session) {
                      Round = rnd,
                      samples = res_list[[q]][[rnd]]$samples)}))}))
       
-      # Create combined Question-Round labels for faceting
-      # Define Question x Round facet order so Round 2 appears
-      # directly below Round 1 for each question block
+      # Construct a stable facet ordering:
+      # Question 1  Round 1
+      # Question 1  Round 2
+      # Question 2  Round 1
+      # Question 2  Round 2
+      # This keeps Delphi rounds visually grouped within each question.
       questions_order <- unique(as.character(summary_all$Question))
       rounds_order <- sort(unique(as.character(summary_all$Round)))
       n_facet_cols <- choose_round_facet_cols(length(questions_order))
@@ -848,6 +880,11 @@ server <- function(input, output, session) {
       beta_w_all    <- add_question_round(beta_w_all, question_round_levels)
     }
     
+    #############################################################################
+    # Return standardized analysis object.
+    # All downstream plotting, reporting, and export functions operate
+    # exclusively on this object.
+    #############################################################################
     list(
       summaries      = summary_all,
       ranking_summary_all = ranking_summary_all,
@@ -863,9 +900,7 @@ server <- function(input, output, session) {
       cdf_beta_all   = cdf_beta_all,
       cdf_beta_w_all = cdf_beta_w_all,
       cdf_ind_all    = cdf_ind_all,
-      samples_all    = samples_all
-    )
-  }, ignoreInit = TRUE)
+      samples_all    = samples_all)}, ignoreInit = TRUE)
   
   filter_round <- function(df, selected_round) {
     if (is.null(df) ||
@@ -909,161 +944,17 @@ server <- function(input, output, session) {
       r$cdf_ind_all    <- filter_round(r$cdf_ind_all, selected_round)
       
       r$samples_all    <- filter_round(r$samples_all, selected_round)
+      r$ranking_summary_all <- filter_round(r$ranking_summary_all, selected_round)
+      
     }
     r
   })
   
-  ###########################################################################
-  # Single PNG downloads (use current selections in results()) 
-  ###########################################################################
-  # Determine export dimensions from the number of displayed questions
-  export_dimensions <- function(r) {
-    # Count unique questions, not Question x Round rows
-    n_questions <- length(unique(r$summaries$Question))
-    # Determine whether this is a multi-round analysis
-    has_round <- "Round" %in% names(r$summaries) &&
-      length(unique(r$summaries$Round)) > 1
-    if (has_round) {
-      # Multi-round plots:
-      # one column per question, with rounds stacked vertically
-      n_cols <- n_questions
-      n_rounds <- length(unique(r$summaries$Round))
-      n_rows <- n_rounds
-      list(facet_cols = n_cols,
-           width = max(8, 2.8 * n_cols),
-           height = max(5.5, 3.0 * n_rows))
-    } else {
-      # Single-round plots:
-      # retain the original maximum of four columns
-      n_cols <- min(4, n_questions)
-      n_rows <- ceiling(n_questions / n_cols)
-      list(facet_cols = n_cols,
-           width = max(8, 2.8 * n_cols),
-           height = max(4.5, 3.0 * n_rows))}
-  }
-  
-  ###############################################################################
-  # EXPORTS
-  ###############################################################################
-  output$download_participants_png <- downloadHandler(
-    filename = function() {
-      paste0("expert_estimates_", format(Sys.time(), "%Y%m%d_%H%M"), ".png")
-    },
-    
-    content = function(file) {
-      req(results())
-      dims <- export_dimensions(results())
-      g <- build_expert_estimates_plot(export=TRUE)
-      ggsave(filename = file, plot = g, width = dims$width, height = dims$height,
-             dpi = 600, units = "in", bg = "white", limitsize = FALSE)
-    }
-  )
-  
-  output$download_density_png <- downloadHandler(
-    filename = function() {
-      paste0("density_", format(Sys.time(), "%Y%m%d_%H%M"), ".png")
-    },
-    
-    content = function(file) {
-      req(results())
-      r <- results()
-      dims <- export_dimensions(r)
-      g <- build_density_panel_plot(export=TRUE) 
-      
-      ggsave(filename = file, plot = g, width = dims$width, height = dims$height, 
-             dpi = 600, units = "in", bg = "white", limitsize = FALSE)
-    }
-  )
-  
-  output$download_hist_png <- downloadHandler(
-    filename = function() {
-      paste0("histogram_", format(Sys.time(), "%Y%m%d_%H%M"), ".png")
-    },
-    content = function(file) {
-      req(results())
-      r <- results()
-      dims <- export_dimensions(r)
-      g <- build_hist_panel_plot(export=TRUE)
-      
-      ggsave(filename = file, plot = g, width = dims$width,
-             height = dims$height, dpi = 600, units = "in", bg = "white",
-             limitsize = FALSE)
-    }
-  )
-  
-  output$download_cdf_png <- downloadHandler(
-    filename = function() {
-      paste0("cdf_", format(Sys.time(), "%Y%m%d_%H%M"), ".png")
-    },
-    content = function(file) {
-      req(results())
-      r <- results()
-      dims <- export_dimensions(r)
-      g <- build_cdf_panel_plot(export=TRUE)
-      
-      ggsave(filename = file,plot = g,width = dims$width,
-             height = dims$height,dpi = 600,units = "in",bg = "white",
-             limitsize = FALSE)
-    }
-  )
-  
-  ###########################################################################
-  # ZIP files
-  ###########################################################################
-  output$download_all_plots_zip <- downloadHandler(
-    filename = function() paste0("elicitation_plots_", format(Sys.time(), "%Y%m%d_%H%M"), ".zip"),
-    content = function(file) {
-      req(results())
-      r <- results()
-      
-      # Determine appropriate export layout
-      dims <- export_dimensions(r)
-      
-      # Build plots (respecting current toggle states)
-      g1 <- build_density_panel_plot(export=TRUE)
-      #g2 <- build_hist_panel_plot(export=TRUE)
-      g3 <- build_cdf_panel_plot(export=TRUE)
-      g4 <- build_expert_estimates_plot(export=TRUE)
-      
-      # Save all figures to a temp directory
-      outdir <- tempfile("plots_")
-      dir.create(outdir, showWarnings = FALSE)
-      
-      f1 <- file.path(outdir, paste0("density_",   Sys.Date(), ".png"))
-      #f2 <- file.path(outdir, paste0("histogram_", Sys.Date(), ".png"))
-      f3 <- file.path(outdir, paste0("cdf_",       Sys.Date(), ".png"))
-      f4 <- file.path(outdir, paste0("individuals_", Sys.Date(), ".png"))
-      
-      ggsave(f1, g1,width = dims$width,height = dims$height,
-             dpi = 600,units = "in",bg = "white",limitsize = FALSE)
-      
-      #ggsave(f2, g2,width = dims$width,height = dims$height,dpi = 600,
-      #       units = "in",bg = "white",limitsize = FALSE)
-      
-      ggsave(f3, g3,width = dims$width,height = dims$height,dpi = 600,
-             units = "in",bg = "white",limitsize = FALSE)
-      
-      ggsave(f4, g4, width = dims$width, height = dims$height, dpi = 600,
-             units = "in", bg = "white", limitsize = FALSE)
-      
-      # Write the summary CSV
-      f_summary_csv <- file.path(outdir, paste0("summary_", Sys.Date(), ".csv"))
-      write_csv(r$summaries, f_summary_csv)
-      
-      if (!is.null(r$ranking_summary_all) &&
-          nrow(r$ranking_summary_all) > 0) {
-        f_ranking_csv <- file.path(outdir, paste0("ranking_summary_", Sys.Date(), ".csv"))
-        write_csv(r$ranking_summary_all,f_ranking_csv)
-      }
-      
-      # Zip them up
-      oldwd <- setwd(outdir); on.exit(setwd(oldwd), add = TRUE)
-      zip(zipfile = file, files = basename(c(f1, #f2, 
-                                             f3, f4,f_summary_csv)))
-    }
-  )
-  
-  ############################################################################
+  ##############################################################################
+  ##############################################################################
+  # 4. VISUALIZATION
+  ##############################################################################
+  ##############################################################################
   # Dynamic Plot Layout
   # When a single question is selected, reduce the plot container width to
   # improve readability and avoid excessive horizontal whitespace. When
@@ -1119,9 +1010,7 @@ server <- function(input, output, session) {
         filter(as.character(.data[[input$col_round]]) ==
                  as.character(input$round_filter))
     }
-    df_plot <- filter_selected_questions(df_plot,
-                                         input$question_multi,
-                                         input$col_question)
+    df_plot <- filter_selected_questions(df_plot, input$question_multi, input$col_question)
     question_list <- split(df_plot, as.character(df_plot[[input$col_question]]))
     plots <- list()
     
@@ -1135,22 +1024,22 @@ server <- function(input, output, session) {
       
       if (q_type == "probability") {
         plots[[length(plots) + 1]] <- build_probability_individuals_plot(
-            df = df_q,
-            id_col = input$col_id,
-            lpp_col = input$col_lpp,
-            bgp_col = input$col_bgp,
-            hpp_col = input$col_hpp,
-            export = export,
-            question_col = input$col_question,
-            round_col = if (
-              !is.null(input$col_round) &&
-              input$col_round != "<none>"
-            ) {
-              input$col_round
-            } else {
-              NULL
-            }
-          )
+          df = df_q,
+          id_col = input$col_id,
+          lpp_col = input$col_lpp,
+          bgp_col = input$col_bgp,
+          hpp_col = input$col_hpp,
+          export = export,
+          question_col = input$col_question,
+          round_col = if (
+            !is.null(input$col_round) &&
+            input$col_round != "<none>"
+          ) {
+            input$col_round
+          } else {
+            NULL
+          }
+        )
         
       } else if (q_type == "numeric") {
         
@@ -1216,16 +1105,15 @@ server <- function(input, output, session) {
       patchwork::plot_layout(guides = "collect") 
   }
   
-    output$plot_participants <- renderPlot({
-      req(results())
-      build_expert_estimates_plot()
-    })
-
+  output$plot_participants <- renderPlot({
+    req(results())
+    build_expert_estimates_plot()
+  })
   
-    #######################################################
-    # Shared Plot Helpers
-    #######################################################
-    
+  #######################################################
+  # Shared Plot Helpers
+  #######################################################
+  
   filter_questions <- function(df, sel) {
     if (is.null(df) ||
         nrow(df) == 0 ||
@@ -1246,9 +1134,9 @@ server <- function(input, output, session) {
       filter(as.character(Question) == q)
   }
   
-  #####################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ # 
   # Plots: Mixture density
-  #####################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ # 
   # helper
   build_density_panel_plot <- function(export=FALSE) {
     r <- plot_results()
@@ -1273,7 +1161,7 @@ server <- function(input, output, session) {
     questions <- unique(as.character(r$summaries$Question))
     for (q in questions) {
       if (nrow(r$summaries %>%
-        filter(as.character(Question) == q)) == 0) {
+               filter(as.character(Question) == q)) == 0) {
         next
       }
       
@@ -1329,14 +1217,12 @@ server <- function(input, output, session) {
     }
     
     if (length(plots) == 0) {
-      
       return(ggplot() + annotate("text", x = 1, y = 1,
                                  label = paste(
                                    "No distribution-based visualizations are available",
                                    "for the selected question type."),
                                  size = 6) + theme_void())
     }
-    
     patchwork::wrap_plots(plots, ncol = length(plots)) 
   }
   
@@ -1345,9 +1231,9 @@ server <- function(input, output, session) {
     build_density_panel_plot()
   })
   
-  #################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ # 
   # Plots: Histogram + Beta fit (faceted by full label)
-  #################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ # 
   build_hist_panel_plot <- function(export=FALSE) {
     r <- plot_results()
     plots <- list()
@@ -1427,9 +1313,9 @@ server <- function(input, output, session) {
     build_hist_panel_plot()
   })
   
-  #################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ # 
   # Plots: CDF comparison (faceted by full label)
-  #################################################
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ # 
   build_cdf_panel_plot <- function(export=FALSE) {
     r <- plot_results()
     plots <- list()
@@ -1521,14 +1407,20 @@ server <- function(input, output, session) {
   })
   
   ###############################################################################
-  # SUMMARY DASHBOARD
+  # 5. SUMMARYS AND REPORTING
+  # Generates:
+  #   • Visual summary cards
+  #   • Round comparison metrics
+  #   • Yes/No summaries
+  #   • Ranking summaries
+  #   • Reporting tables
   ###############################################################################
   # Visual summary cards
   output$summary_dashboard <- renderUI({
     req(plot_results())
     s <- plot_results()$summaries
-    
     q_type <- unique(na.omit(as.character(s$Question_Type)))
+    
     if (length(q_type) == 0) {
       return(NULL)
     }
@@ -1542,27 +1434,20 @@ server <- function(input, output, session) {
       return(NULL)
     }
     
-    single_round_view <-
-      !is.null(input$round_filter) &&
-      input$round_filter != "All"
+    single_round_view <- !is.null(input$round_filter) && input$round_filter != "All"
+    
     # Summary cards are intended for a single selected question
     n_questions <- length(unique(s$Question))
     if (n_questions != 1) {
-      return(
-        div(
-          style = "
-      background-color: #f5f5f5;
+      return(div(style = "background-color: #f5f5f5;
       border-left: 4px solid #888888;
       padding: 12px;
       border-radius: 6px;
-      margin-bottom: 15px;
-      ",
-          tags$strong("Multiple questions selected"),
-          tags$br(),
-          tags$span(style = "color: #666666;",
-            "Select a single question to display the visual summary.")
-        )
-      )
+      margin-bottom: 15px;",
+                 tags$strong("Multiple questions selected"),
+                 tags$br(),
+                 tags$span(style = "color: #666666;",
+                    "Select a single question to display the visual summary.")))
     }
     
     if (!single_round_view &&
@@ -1590,75 +1475,66 @@ server <- function(input, output, session) {
     }
     
     # Reusable card styles
-    card_style <- "
-    background-color: #f7f9fa;
+    card_style <- "background-color: #f7f9fa;
     border: 1px solid #dddddd;
     border-radius: 8px;
     padding: 18px 8px;
     text-align: center;
     margin-bottom: 12px;
-    min-height: 110px;
-  "
+    min-height: 110px;"
     
     value_style <- function(colour) {
-      paste0(
-        "
-    font-size: 28px;
-    font-weight: 600;
-    color: ", colour,  ";")
+      paste0("
+      font-size: 28px; font-weight: 600; color: ", colour,  ";")
     }
-    
-    label_style <- "
-    color: #666666;
-    font-size: 13px;
-    margin-top: 5px;
-  "
+    label_style <- "color: #666666; font-size: 13px; margin-top: 5px;"
     
     # Use Round 2 metrics in cards for now
     if (multi_round) {
-    s <- s2
-    eqw_delta <- s2$EqW_Mean - s1$EqW_Mean
-    AC_delta <- s2$ACW_Mean - s1$ACW_Mean
-    conf_delta <- s2$Mean_AC - s1$Mean_AC
-    
-    fluidRow(
-      # Pooled mean
-      column(4, div(style = card_style,
-                    div(style = value_style(delta_colour(eqw_delta)),
-                        sprintf("%+.3f", eqw_delta)),
-                    div(style = label_style, "Δ Equal-weight mean"))),
-      # AC weighted mean
-      column(4, div(style = card_style, div(
-        style = value_style(delta_colour(AC_delta)),
-        sprintf("%+.3f", AC_delta)),
-        div(style = label_style, "Δ AC-weighted mean"))),
+      s <- s2
+      eqw_delta <- s2$EqW_Mean - s1$EqW_Mean
+      AC_delta <- s2$ACW_Mean - s1$ACW_Mean
+      conf_delta <- s2$Mean_AC - s1$Mean_AC
       
-      # Mean Assessment confidence
-      column(4, div(style = card_style,
-                    div(style = value_style(delta_colour(conf_delta)),
-                        paste0(sprintf("%+.0f", conf_delta), "%")),
-                    div(style = label_style, "Δ Assessment confidence"))),
-      
-      # Equal-weight means across rounds
-      column(4, div(style = card_style,
-                    div(style = value_style("#245674"),
-                        paste0(sprintf("%.3f", s1$EqW_Mean)," \u2192 ",
-                               sprintf("%.3f", s2$EqW_Mean))),
-          div(style = label_style, "Equal-weight mean (R1 \u2192 R2)"))),
-      
-      # AC-weighted means across rounds
-      column(4, div(
-        style = card_style,
-        div(style = value_style("#245674"),
-            paste0(sprintf("%.3f", s1$ACW_Mean)," \u2192 ",
-                   sprintf("%.3f", s2$ACW_Mean))),
+      fluidRow(
+        # Pooled mean
+        column(4, div(style = card_style,
+                      div(style = value_style(delta_colour(eqw_delta)),
+                          sprintf("%+.3f", eqw_delta)),
+                      div(style = label_style, "Δ Equal-weight mean"))),
+        
+        # AC weighted mean
+        column(4, div(style = card_style, div(
+          style = value_style(delta_colour(AC_delta)),
+          sprintf("%+.3f", AC_delta)),
+          div(style = label_style, "Δ AC-weighted mean"))),
+        
+        # Mean Assessment confidence
+        column(4, div(style = card_style,
+                      div(style = value_style(delta_colour(conf_delta)),
+                          paste0(sprintf("%+.0f", conf_delta), "%")),
+                      div(style = label_style, "Δ Assessment confidence"))),
+        
+        # Equal-weight means across rounds
+        column(4, div(style = card_style,
+                      div(style = value_style("#245674"),
+                          paste0(sprintf("%.3f", s1$EqW_Mean)," \u2192 ",
+                                 sprintf("%.3f", s2$EqW_Mean))),
+                      div(style = label_style, "Equal-weight mean (R1 \u2192 R2)"))),
+        
+        # AC-weighted means across rounds
+        column(4, div(
+          style = card_style,
+          div(style = value_style("#245674"),
+              paste0(sprintf("%.3f", s1$ACW_Mean)," \u2192 ",
+                     sprintf("%.3f", s2$ACW_Mean))),
           div(style = label_style,"AC-weighted mean (R1 \u2192 R2)"))),
-      
-      # Number of experts
-      column(4,div(style = card_style,
-                   div(
-                     style = value_style("#245674"), s$N_Participants),
-                   div(style = label_style,"Experts"))))
+        
+        # Number of experts
+        column(4,div(style = card_style,
+                     div(
+                       style = value_style("#245674"), s$N_Participants),
+                     div(style = label_style,"Experts"))))
     } else {
       s <- s1
       fluidRow(column(3,
@@ -1684,8 +1560,9 @@ server <- function(input, output, session) {
     }})
   
   ###############################################################################
-  # SUMMARY TABLES AND REPORTING
-  ################################################################################
+  # REPORTING
+  # Summary dashboards, tables, and facilitator exports
+  ###############################################################################
   output$round_comparison_ui <- renderUI({
     req(results())
     summ <- results()$summaries %>%
@@ -1696,8 +1573,8 @@ server <- function(input, output, session) {
     }
     
     tagList( h4("Round Comparison"),
-      p("Changes in pooled estimates and assessment confidence between Round 1 and Round 2."),
-      tableOutput("round_comparison_table")
+             p("Changes in pooled estimates and assessment confidence between Round 1 and Round 2."),
+             tableOutput("round_comparison_table")
     )
   })
   
@@ -1708,11 +1585,9 @@ server <- function(input, output, session) {
     if (nrow(yesno_tbl) == 0) {
       return(NULL)
     }
-    tagList(
-      h4("Yes/No Results"),
-      p("Pooled response proportions and assessment confidence."),
-      tableOutput("yesno_summary_table")
-    )
+    tagList(h4("Yes/No Results"),
+            p("Pooled response proportions and assessment confidence."),
+            tableOutput("yesno_summary_table"))
   })
   
   output$yesno_summary_table <- renderTable({
@@ -1723,19 +1598,99 @@ server <- function(input, output, session) {
       return(NULL)
     }
     yesno_tbl %>%
-      mutate(across(where(is.numeric), ~ round(.x, 2)))
+      mutate(EqW_Yes = round(100 * EqW_Yes, 1),
+             EqW_No = round(100 * EqW_No, 1),
+             ACW_Yes = round(100 * ACW_Yes, 1),
+             ACW_No = round(100 * ACW_No, 1),
+             Mean_AC = round(Mean_AC, 1)) %>%
+      select(Question, any_of("Round"), Experts = N_Participants,
+             Yes_Count, No_Count,
+             `Equal-weight Yes (%)` = EqW_Yes,
+             `Equal-weight No (%)` = EqW_No,
+             `AC-weighted Yes (%)` = ACW_Yes,
+             `AC-weighted No (%)` = ACW_No,
+             `Mean Assessment Confidence (%)` = Mean_AC)
   })
   
   output$ranking_results_ui <- renderUI({
+    req(plot_results())
+    ranking_tbl <- plot_results()$ranking_summary_all
+    if (is.null(ranking_tbl) || nrow(ranking_tbl) == 0) {
+      return(NULL)
+    }
+    has_two_rounds <-"Round" %in% names(ranking_tbl) &&
+      length(unique(as.character(ranking_tbl$Round))) > 1
+    
+    if (has_two_rounds) {
+      tagList(h4("Ranking Changes Between Rounds"),
+              p("Changes in rankings and first-place support between Round 1 and Round 2."),
+              tableOutput("ranking_comparison_table"))
+      
+    } else {
+      
+      tagList(h4("Ranking Results"),
+              p("Overall ranking of alternatives based on pooled expert responses."),
+              tableOutput("ranking_summary_table"))
+    }
+  })
+  
+  output$ranking_comparison_table <- renderTable({
     req(results())
+    # Only show when viewing all rounds
+    if (!is.null(input$round_filter) &&
+        input$round_filter != "All") {
+      return(NULL)
+    }
+    
     ranking_tbl <- results()$ranking_summary_all
     if (is.null(ranking_tbl) || nrow(ranking_tbl) == 0) {
       return(NULL)
     }
-    tagList(
-      h4("Ranking Results"),
-      tableOutput("ranking_summary_table")
-    )
+    
+    # Require Round column
+    if (!"Round" %in% names(ranking_tbl)) {
+      return(NULL)
+    }
+    
+    # Require at least two rounds
+    if (!all(c("1", "2") %in% unique(as.character(ranking_tbl$Round)))) {
+      return(NULL)
+    }
+    
+    # Determine rank position within each round
+    ranking_tbl <- ranking_tbl %>%
+      arrange(Question, Round, Mean_Rank) %>%
+      group_by(Question, Round) %>%
+      mutate(Rank_Position = row_number()) %>%
+      ungroup()
+    
+    r1 <- ranking_tbl %>%
+      filter(as.character(Round) == "1") %>%
+      select(Question, Option, Rank_R1 = Rank_Position,
+             Mean_Rank_R1 = Mean_Rank, First_Place_R1 = First_Place_Votes)
+    
+    r2 <- ranking_tbl %>%
+      filter(as.character(Round) == "2") %>%
+      select(Question, Option, Rank_R2 = Rank_Position,
+             Mean_Rank_R2 = Mean_Rank, First_Place_R2 = First_Place_Votes)
+    
+    left_join(r1, r2, by = c("Question", "Option")) %>%
+      mutate(`Δ Rank` = case_when(
+        Rank_R2 < Rank_R1 ~ paste0("↑", Rank_R1 - Rank_R2),
+        Rank_R2 > Rank_R1 ~ paste0("↓", Rank_R2 - Rank_R1), TRUE ~ "-"),
+        `Δ Mean Rank (R2-R1)` = round(Mean_Rank_R2 - Mean_Rank_R1, 2),
+        `Δ First Place Votes` = First_Place_R2 - First_Place_R1) %>%
+      select(Question, Option, 
+             `Rank (R1)` = Rank_R1,
+             `Rank (R2)` = Rank_R2,
+             `Δ Rank`,
+             `Mean Rank (R1)` = Mean_Rank_R1,
+             `Mean Rank (R2)` = Mean_Rank_R2,
+             `Δ Mean Rank (R2-R1)`,
+             `1st Place Votes (R1)` = First_Place_R1,
+             `1st Place Votes (R2)` = First_Place_R2,
+             `Δ First Place Votes`) %>%
+      arrange(Question, `Rank (R2)`)
   })
   
   output$round_comparison_table <- renderTable({
@@ -1764,31 +1719,45 @@ server <- function(input, output, session) {
     }
     r1 <- summ %>%
       filter(as.character(Round) == "1") %>%
-      select(Question,
-             EqW_Mean_R1 = EqW_Mean,
-             ACW_Mean_R1 = ACW_Mean,
-             Mean_AC_R1 = Mean_AC)
+      select(Question, EqW_Mean_R1 = EqW_Mean, ACW_Mean_R1 = ACW_Mean, Mean_AC_R1 = Mean_AC)
     
     r2 <- summ %>%
       filter(as.character(Round) == "2") %>%
-      select(Question,
-             EqW_Mean_R2 = EqW_Mean,
-             ACW_Mean_R2 = ACW_Mean,
-             Mean_AC_R2 = Mean_AC)
+      select(Question, EqW_Mean_R2 = EqW_Mean, ACW_Mean_R2 = ACW_Mean, Mean_AC_R2 = Mean_AC)
     
     left_join(r1, r2, by = "Question") %>%
       mutate(`Δ Equal-weight mean` = EqW_Mean_R2 - EqW_Mean_R1,
              `Δ AC-weighted mean` = ACW_Mean_R2 - ACW_Mean_R1,
              `Δ Assessment confidence` = Mean_AC_R2 - Mean_AC_R1) %>%
-     
-       rename(`Equal-weight mean (R1)` = EqW_Mean_R1,
-              `Equal-weight mean (R2)` = EqW_Mean_R2,
-              `AC-weighted mean (R1)` = ACW_Mean_R1,
-              `AC-weighted mean (R2)` = ACW_Mean_R2,
-              `Average Assessment confidence (R1)` = Mean_AC_R1,
-              `Average Assessment confidence (R2)` = Mean_AC_R2) %>%
-   
-       mutate(across(where(is.numeric), ~ round(.x, 2)))
+      
+      rename(`Equal-weight mean (R1)` = EqW_Mean_R1,
+             `Equal-weight mean (R2)` = EqW_Mean_R2,
+             `AC-weighted mean (R1)` = ACW_Mean_R1,
+             `AC-weighted mean (R2)` = ACW_Mean_R2,
+             `Average Assessment confidence (R1)` = Mean_AC_R1,
+             `Average Assessment confidence (R2)` = Mean_AC_R2) %>%
+      
+      mutate(across(where(is.numeric), ~ round(.x, 2)))
+  })
+  
+  output$ranking_summary_table <- renderTable({
+    #print(plot_results()$ranking_summary_all)
+    req(plot_results())
+    ranking_tbl <- plot_results()$ranking_summary_all
+    
+    if (is.null(ranking_tbl) || nrow(ranking_tbl) == 0) {
+      return(NULL)
+    }
+    
+    ranking_tbl %>%
+      group_by(Question, across(any_of("Round"))) %>%
+      arrange(Mean_Rank, .by_group = TRUE) %>%
+      mutate(Rank = row_number()) %>%
+      ungroup() %>%
+      mutate(Mean_Rank = round(Mean_Rank, 2)) %>%
+      select(Question, any_of("Round"), Rank, Option,
+        `Mean Rank` = Mean_Rank,
+        `First Place Votes` = First_Place_Votes)
   })
   
   # Summary table & download
@@ -1806,18 +1775,168 @@ server <- function(input, output, session) {
   
   outputOptions(output, "hasRankingResults", suspendWhenHidden = FALSE)
   
-  output$ranking_summary_table <- renderTable({
-    req(plot_results())
-    ranking_tbl <- plot_results()$ranking_summary_all
-    if (is.null(ranking_tbl) || nrow(ranking_tbl) == 0) {
-      return(NULL)
-    }
+  ###############################################################################
+  ###############################################################################
+  # 6. DOWNLOADS AND EXPORTS
+  # Export capabilities:
+  #   • PNG figures
+  #   • ZIP plot bundles
+  #   • Summary tables
+  #   • Facilitator HTML reports
+  # Exported outputs reflect the user's current analysis settings,
+  # selected questions, and selected rounds.
+  ###############################################################################
+  ###############################################################################
+  # Single PNG downloads (use current selections in results()) 
+  # Determine export dimensions from the number of displayed questions
+  export_dimensions <- function(r) {
+    # Count unique questions, not Question x Round rows
+    n_questions <- length(unique(r$summaries$Question))
+    # Determine whether this is a multi-round analysis
+    has_round <- "Round" %in% names(r$summaries) &&
+      length(unique(r$summaries$Round)) > 1
+    if (has_round) {
+      # Multi-round plots:
+      # one column per question, with rounds stacked vertically
+      n_cols <- n_questions
+      n_rounds <- length(unique(r$summaries$Round))
+      n_rows <- n_rounds
+      list(facet_cols = n_cols,
+           width = max(8, 2.8 * n_cols),
+           height = max(5.5, 3.0 * n_rows))
+    } else {
+      # Single-round plots:
+      # retain the original maximum of four columns
+      n_cols <- min(4, n_questions)
+      n_rows <- ceiling(n_questions / n_cols)
+      list(facet_cols = n_cols,
+           width = max(8, 2.8 * n_cols),
+           height = max(4.5, 3.0 * n_rows))}
+  }
+  
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+  # Expert participant scores
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+    output$download_participants_png <- downloadHandler(
+    filename = function() {
+      paste0("expert_estimates_", format(Sys.time(), "%Y%m%d_%H%M"), ".png")
+    },
     
-    ranking_tbl %>%
-      relocate(any_of(c("Question", "Round"))) %>%
-      arrange(Question,Round, Mean_Rank, Median_Rank) %>%
-      mutate(across(c(Mean_Rank, Median_Rank, Rank_SD), ~ round(.x, 2)))
-  })
+    content = function(file) {
+      req(results())
+      dims <- export_dimensions(results())
+      g <- build_expert_estimates_plot(export=TRUE)
+      ggsave(filename = file, plot = g, width = dims$width, height = dims$height,
+             dpi = 600, units = "in", bg = "white", limitsize = FALSE)
+    }
+  )
+  
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+    # Density plots
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+    output$download_density_png <- downloadHandler(
+      filename = function() {
+        paste0("density_", format(Sys.time(), "%Y%m%d_%H%M"), ".png")
+    },
+    
+    content = function(file) {
+      req(results())
+      r <- results()
+      dims <- export_dimensions(r)
+      g <- build_density_panel_plot(export=TRUE) 
+      
+      ggsave(filename = file, plot = g, width = dims$width, height = dims$height, 
+             dpi = 600, units = "in", bg = "white", limitsize = FALSE)
+    }
+  )
+  
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+    # histogram
+    # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+  output$download_hist_png <- downloadHandler(
+    filename = function() {
+      paste0("histogram_", format(Sys.time(), "%Y%m%d_%H%M"), ".png")
+    },
+    content = function(file) {
+      req(results())
+      r <- results()
+      dims <- export_dimensions(r)
+      g <- build_hist_panel_plot(export=TRUE)
+      
+      ggsave(filename = file, plot = g, width = dims$width,
+             height = dims$height, dpi = 600, units = "in", bg = "white",
+             limitsize = FALSE)
+    }
+  )
+  
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+  # cumulative distribution function
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+  output$download_cdf_png <- downloadHandler(
+    filename = function() {
+      paste0("cdf_", format(Sys.time(), "%Y%m%d_%H%M"), ".png")
+    },
+    content = function(file) {
+      req(results())
+      r <- results()
+      dims <- export_dimensions(r)
+      g <- build_cdf_panel_plot(export=TRUE)
+      
+      ggsave(filename = file,plot = g,width = dims$width,
+             height = dims$height,dpi = 600,units = "in",bg = "white",
+             limitsize = FALSE)
+    }
+  )
+  
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+  # ZIP files
+  # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+  output$download_all_plots_zip <- downloadHandler(
+    filename = function() paste0("elicitation_plots_", format(Sys.time(), "%Y%m%d_%H%M"), ".zip"),
+    content = function(file) {
+      req(results())
+      r <- results()
+      
+      # Determine appropriate export layout
+      dims <- export_dimensions(r)
+      
+      # Build plots (respecting current toggle states)
+      g1 <- build_density_panel_plot(export=TRUE)
+      g3 <- build_cdf_panel_plot(export=TRUE)
+      g4 <- build_expert_estimates_plot(export=TRUE)
+      
+      # Save all figures to a temp directory
+      outdir <- tempfile("plots_")
+      dir.create(outdir, showWarnings = FALSE)
+      
+      f1 <- file.path(outdir, paste0("density_",   Sys.Date(), ".png"))
+      f3 <- file.path(outdir, paste0("cdf_",       Sys.Date(), ".png"))
+      f4 <- file.path(outdir, paste0("individuals_", Sys.Date(), ".png"))
+      
+      ggsave(f1, g1,width = dims$width,height = dims$height,
+             dpi = 600,units = "in",bg = "white",limitsize = FALSE)
+      
+      ggsave(f3, g3,width = dims$width,height = dims$height,dpi = 600,
+             units = "in",bg = "white",limitsize = FALSE)
+      
+      ggsave(f4, g4, width = dims$width, height = dims$height, dpi = 600,
+             units = "in", bg = "white", limitsize = FALSE)
+      
+      # Write the summary CSV
+      f_summary_csv <- file.path(outdir, paste0("summary_", Sys.Date(), ".csv"))
+      write_csv(r$summaries, f_summary_csv)
+      
+      if (!is.null(r$ranking_summary_all) &&
+          nrow(r$ranking_summary_all) > 0) {
+        f_ranking_csv <- file.path(outdir, paste0("ranking_summary_", Sys.Date(), ".csv"))
+        write_csv(r$ranking_summary_all,f_ranking_csv)
+      }
+      
+      # Zip them up
+      oldwd <- setwd(outdir); on.exit(setwd(oldwd), add = TRUE)
+      zip(zipfile = file, files = basename(c(f1,  f3, f4,f_summary_csv)))
+    }
+  )
   
   output$download_summary <- downloadHandler(
     filename = function() {
@@ -1851,13 +1970,39 @@ server <- function(input, output, session) {
         write_csv(ranking_tbl, file.path( outdir, "ranking_results.csv"))
       }
       
-      yesno_tbl <- results()$summaries %>%
+      # Yes/No question results -------------------------------------------------
+      yesno_export <- results()$summaries %>%
         filter(Question_Type == "yesno")
       
-      if (nrow(yesno_tbl) > 0) {
-        write_csv(yesno_tbl, file.path( outdir, "yesno_results.csv"))
+      if (nrow(yesno_export) > 0) {
+        # Add question text when available
+        if (!is.null(input$col_question_text) &&
+            !identical(input$col_question_text, "<none>")) {
+          
+          question_lookup <- raw_df() %>%
+            group_by(Question = as.character(.data[[input$col_question]])) %>%
+            summarise(Question_Text = first(.data[[input$col_question_text]]),
+                      .groups = "drop")
+          
+          yesno_export <- yesno_export %>%
+            mutate(Question = as.character(Question)) %>%
+            left_join(question_lookup, by = "Question") %>%
+            relocate(Question_Text, .after = Question)
+        }
+        
+        yesno_export <- yesno_export %>%
+          mutate(EqW_Yes_Percent = round(100 * EqW_Yes, 1),
+                 EqW_No_Percent  = round(100 * EqW_No, 1),
+                 ACW_Yes_Percent = round(100 * ACW_Yes, 1),
+                 ACW_No_Percent  = round(100 * ACW_No, 1),
+                 Mean_AC = round(Mean_AC, 1)) %>%
+          select(Question, any_of("Question_Text"), any_of("Round"), 
+                 Experts = N_Participants, Yes = Yes_Count,
+                 No = No_Count, EqW_Yes_Percent, EqW_No_Percent, 
+                 ACW_Yes_Percent,ACW_No_Percent,Mean_AC)
+          write_csv(yesno_export, file.path(outdir, "yesno_results.csv"))
       }
-      
+  
       oldwd <- setwd(outdir)
       on.exit(setwd(oldwd), add = TRUE)
       
@@ -1872,7 +2017,7 @@ server <- function(input, output, session) {
     content = function(file) {
       req(results())
       report_data <- build_report_data(results_obj = results())
-      render_facilitator_report(report_data,file)})
+      render_facilitator_report(report_data, file)})
 }
 
 # Run app

@@ -523,6 +523,8 @@ summarize_question_yesno <- function(df, id_col, response_col, AC_col = NULL,
                         EqW_No = 1 - p_yes,
                         ACW_Yes = p_yes_ac,
                         ACW_No = if (is.na(p_yes_ac)) NA_real_ else 1 - p_yes_ac,
+                        Yes_Count = sum(response_bin == 1, na.rm = TRUE),
+                        No_Count = sum(response_bin == 0, na.rm = TRUE),
                         Mean_AC = mean(AC, na.rm = TRUE),
                         Median_AC = median(AC, na.rm = TRUE),
                         N_Participants = n_participants)
