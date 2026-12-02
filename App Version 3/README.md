@@ -2,7 +2,7 @@
 
 ## Overview
 
-Version 3 of the Expert Elicitation Shiny App extends the original expert-elicitation framework by supporting multiple elicitation question types while retaining assessment confidence weighting, optional multi-round elicitation, and automated facilitator reporting.
+Version 3 of the Expert Elicitation Shiny App extends the original expert-elicitation framework by supporting multiple elicitation question types while retaining assessment confidence weighting and optional multi-round elicitation
 
 Version 3 supports four elicitation formats:
 
@@ -65,7 +65,6 @@ Version 3 supports:
 - ranking questions;
 - individual expert estimate visualizations;
 - pooled probability distributions;
-- simulated pooled distributions;
 - cumulative distribution functions;
 - participant-level Yes/No response visualizations;
 - pooled Yes/No summaries;
@@ -74,15 +73,7 @@ Version 3 supports:
 - equal-weight aggregation;
 - Assessment Confidence-weighted aggregation;
 - round-to-round comparison;
-- participant tracking across rounds;
-- automated facilitator reporting;
-- executive summaries;
 - diagnostic warnings;
-- assessment confidence summaries;
-- identification of influential weighting effects;
-- identification of large post-discussion revisions;
-- identification of divergent expert judgement;
-- HTML facilitator report generation;
 - plot export;
 - CSV export; and
 - ZIP export of complete analysis outputs.
@@ -435,7 +426,6 @@ Available visualizations include:
 
 - Individual Expert Estimates;
 - Pooled Distributions;
-- Simulated Pooled Distributions;
 - Cumulative Distribution Functions;
 - Equal-weight distributions;
 - Assessment Confidence-weighted distributions; and
@@ -601,31 +591,6 @@ Lower mean rank indicates higher priority.
 
 ---
 
-# Facilitator Reporting
-
-Version 3 includes an automated facilitator report.
-
-The report contains:
-
-- Executive Summary;
-- Key Findings;
-- Participant Summary;
-- Question Summary;
-- Round Comparisons;
-- Assessment Confidence Summary;
-- Assessment Confidence Weighting Effects;
-- Stability Following Discussion;
-- Revision Following Discussion;
-- Divergent Judgement;
-- Ranking Results;
-- Yes/No Results;
-- Facilitator Warnings; and
-- Diagnostic Visualizations.
-
-Reports can be exported directly from the application as HTML documents.
-
----
-
 # Repository Structure
 
 ```text
@@ -644,14 +609,6 @@ App Version 3/
 │   ├── Plotting-functions.R
 │   └── Summarize-Pert.R
 │
-├── Reporting/
-│   ├── Facilitator_report.Rmd
-│   ├── Report_data.R
-│   ├── Report_diagnostics.R
-│   ├── Report_export.R
-│   ├── Report_narrative.R
-│   └── Report_plots.R
-│
 ├── Google-Sheets-Setup.md
 └── README.md
 ```
@@ -660,7 +617,7 @@ App Version 3/
 
 # Version Status
 
-Version 3 is the current version of the Expert Elicitation Shiny App under active development.
+Version 3 is the current version of the Expert Elicitation Shiny App.
 
 Version 3 extends Version 2 by introducing support for:
 
@@ -672,5 +629,3 @@ Version 3 extends Version 2 by introducing support for:
 - question-type specific validation;
 - enhanced exports; and
 - expanded reporting.
-
-Assessment Confidence weighting, multi-round elicitation, Google Sheets integration, facilitator reporting, and all Version 2 functionality remain supported.

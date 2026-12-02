@@ -1561,7 +1561,7 @@ server <- function(input, output, session) {
   
   ###############################################################################
   # REPORTING
-  # Summary dashboards, tables, and facilitator exports
+  # Summary dashboards and tables
   ###############################################################################
   output$round_comparison_ui <- renderUI({
     req(results())
@@ -1782,7 +1782,6 @@ server <- function(input, output, session) {
   #   • PNG figures
   #   • ZIP plot bundles
   #   • Summary tables
-  #   • Facilitator HTML reports
   # Exported outputs reflect the user's current analysis settings,
   # selected questions, and selected rounds.
   ###############################################################################
@@ -2010,14 +2009,6 @@ server <- function(input, output, session) {
     }
   )
   
-  output$download_report_html <- downloadHandler(
-    filename = function() {
-      paste0("Expert_Elicitation_Report_",
-             format(Sys.time(), "%Y%m%d_%H%M"), ".html")},
-    content = function(file) {
-      req(results())
-      report_data <- build_report_data(results_obj = results())
-      render_facilitator_report(report_data, file)})
 }
 
 # Run app
