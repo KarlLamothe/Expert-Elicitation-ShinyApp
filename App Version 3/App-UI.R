@@ -39,8 +39,74 @@ ui <- fluidPage(
   .nav-pills .nav-link.active {
   background-color: #1F5A7A !important;
   color: white !important;
-  }"))),
-  
+  }
+  .result-card {
+    background-color: #ffffff;
+    border: 1px solid #d9d9d9;
+    transition: box-shadow 0.2s ease;
+    border-left: 6px solid #2c7fb8;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 25px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  }
+  .result-card.yesno-card {
+  background-color: #fcfffc;
+  }
+  .result-card.ranking-card {
+  background-color: #fdfbff;
+  }
+  .result-card h4 {
+    margin-top: 0;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .result-card p {
+    color: #666666;
+    margin-bottom: 15px;
+  }
+  .yesno-card {
+    border-left-color: #41ab5d;
+  }
+  .ranking-card {
+    border-left-color: #984ea3;
+  }
+  .result-card table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  }
+  .result-card th {
+  background-color: #f5f5f5;
+  font-weight: 600;
+  padding: 10px 12px;
+  border-bottom: 2px solid #d9d9d9;
+  text-align: center;
+  }
+  .result-card td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #ececec;
+  }
+  .result-card tbody tr:hover {
+  background-color: #eef6fc !important;
+  }
+  .result-card tbody tr:nth-child(even) {
+  background-color: #fafafa;}
+  .details-card {
+  border-left-color: #6c757d;}
+  details summary {
+  padding: 4px 0;
+  }
+  details summary:hover {
+  color: #1F5A7A;
+  }
+  details[open] summary {
+  margin-bottom: 15px;}
+  .details-card table {
+  font-size: 0.9rem;}
+  .details-card th {
+  position: sticky;
+  top: 0;}"))),
   theme = bs_theme(version = 5, bootswatch = "flatly", primary = "#1F5A7A",
                    secondary = "#6C757D", success = "#4C956C"),
   
@@ -206,34 +272,54 @@ ui <- fluidPage(
                uiOutput("round_comparison_ui"),
                uiOutput("yesno_results_ui"),
                uiOutput("ranking_results_ui"),
+               div(class = "result-card details-card",
+                   tags$details(tags$summary(
+                     style = "cursor: pointer;font-weight: 600;font-size: 20px;","Detailed Results" ),
+                     p("Question-level results for all respondents, rounds, and elicitation statistics."),
+                     div(style = "font-size: 15px;", 
+                         tableOutput("summary_table")))),
                tags$hr(),
-               tags$details(tags$summary(
-               style = "cursor: pointer;font-weight: 600;font-size: 20px;","Detailed Results" ),
-               br(),
-               div(style = "font-size: 15px;", tableOutput("summary_table"))),
-              
-               tags$hr(),
-         
-              h4("Definitions"),
-              tags$ul(tags$li(
-                tags$b("Equal-weight mean: "),
-                "Pooled estimate when all experts contribute equally."),
-                tags$li(tags$b("Assessment confidence: "),
-                        paste("A participant's self-reported confidence in the probability assessment.")),
+               h4("Definitions"),
+               tags$ul(tags$li(
+                 tags$b("Equal-weight mean (EqW): "),
+                 "Pooled estimate calculated by giving all experts equal influence."),
+                
+                 tags$li(tags$b("Assessment confidence (AC): "),
+                        "A participant's self-reported confidence in their response."),
 
                 tags$li(tags$b(
                   "Confidence-weighted mean: "),
-                  paste("The pooled estimate obtained when participants' relative contributions",
-                        "are weighted according to their reported assessment confidence.")),
+                  "Pooled estimate calculated by weighting participant responses according to their reported assessment confidence."),
                 
                 tags$li(tags$b("Average assessment confidence: "),
-                        "Mean assessment confidence reported by participating experts."),
+                        "Mean confidence reported by participating experts."),
                 
                 tags$li(tags$b("Δ Equal-weight mean: "),
-                        "Round 2 minus Round 1 equal-weight pooled mean."),
+                        "Change in the equal-weight pooled estimate betwee rounds (Round 2 minus Round 1)."),
                 
                 tags$li(tags$b("Δ Confidence-weighted mean: "),
-                        "Round 2 minus Round 1 assessment confidence-weighted pooled mean."),
+                        "Change in the confidence-weighted pooled estimate between rounds (Round 2 minus Round 1)."),
                 
                 tags$li(tags$b("Δ Assessment confidence: "),
-                        "Round 2 minus Round 1 average assessment confidence.")))))))
+                        "Change in average assessment confidence between rounds (Round 2 minus Round 1)."),
+                
+                tags$li(tags$b("Equal-weight Yes (%): "),
+                        "Percentage of experts selecting 'Yes' when all experts contribute equally."),
+                
+                tags$li(tags$b("Confidence-weighted Yes (%): "),
+                        "Percentage support for 'Yes' after weighting responses by reported assessment confidence."),
+                
+                tags$li(tags$b("Mean rank: "),
+                        "Average ranking assigned to an option across all experts. Lower values indicate higher preference."),
+                
+                tags$li(tags$b("First-place votes: "),
+                        "Number of experts who ranked an option first."),
+                
+                tags$li(tags$b("Δ Rank: "),
+                        "Change in an option's ranking position between rounds (Round 2 minus Round 1)."),
+                
+                tags$li(tags$b("Δ Mean rank: "),
+                        "Change in an option's average rank between rounds (Round 2 minus Round 1)."),
+                
+                tags$li(tags$b("Δ First-place votes: "),
+                        "Change in the number of first-place rankings received between rounds (Round 2 minus Round 1).")))))))

@@ -1571,11 +1571,57 @@ server <- function(input, output, session) {
     if (nrow(summ) == 0) {
       return(NULL)
     }
-    
+    div(class = "result-card",
     tagList( h4("Round Comparison"),
              p("Changes in pooled estimates and assessment confidence between Round 1 and Round 2."),
-             tableOutput("round_comparison_table")
-    )
+             tableOutput("round_comparison_table")))
+  })
+  
+  output$round_comparison_table <- renderTable({
+    req(results())
+    
+    # Round comparison only makes sense when viewing all rounds
+    if (!is.null(input$round_filter) &&
+        input$round_filter != "All") {
+      return(NULL)
+    }
+    
+    summ <- results()$summaries %>%
+      filter(Question_Type %in% c("probability", "numeric"))
+    
+    if (is.null(summ) || nrow(summ) == 0) {
+      return(NULL)
+    }
+    
+    # Only build comparison if Round exists
+    if (!"Round" %in% names(summ)) {
+      return(NULL)
+    }
+    # Require at least two rounds
+    if (!all(c("1", "2") %in% unique(as.character(summ$Round)))) {
+      return(NULL)
+    }
+    r1 <- summ %>%
+      filter(as.character(Round) == "1") %>%
+      select(Question, EqW_Mean_R1 = EqW_Mean, ACW_Mean_R1 = ACW_Mean, Mean_AC_R1 = Mean_AC)
+    
+    r2 <- summ %>%
+      filter(as.character(Round) == "2") %>%
+      select(Question, EqW_Mean_R2 = EqW_Mean, ACW_Mean_R2 = ACW_Mean, Mean_AC_R2 = Mean_AC)
+    
+    left_join(r1, r2, by = "Question") %>%
+      mutate(`Δ Equal-weight mean` = EqW_Mean_R2 - EqW_Mean_R1,
+             `Δ AC-weighted mean` = ACW_Mean_R2 - ACW_Mean_R1,
+             `Δ Assessment confidence` = Mean_AC_R2 - Mean_AC_R1) %>%
+      
+      rename(`Equal-weight mean (R1)` = EqW_Mean_R1,
+             `Equal-weight mean (R2)` = EqW_Mean_R2,
+             `AC-weighted mean (R1)` = ACW_Mean_R1,
+             `AC-weighted mean (R2)` = ACW_Mean_R2,
+             `Average Assessment confidence (R1)` = Mean_AC_R1,
+             `Average Assessment confidence (R2)` = Mean_AC_R2) %>%
+      
+      mutate(across(where(is.numeric), ~ round(.x, 2)))
   })
   
   output$yesno_results_ui <- renderUI({
@@ -1585,9 +1631,10 @@ server <- function(input, output, session) {
     if (nrow(yesno_tbl) == 0) {
       return(NULL)
     }
+    div(class = "result-card yesno-card",
     tagList(h4("Yes/No Results"),
             p("Pooled response proportions and assessment confidence."),
-            tableOutput("yesno_summary_table"))
+            tableOutput("yesno_summary_table")))
   })
   
   output$yesno_summary_table <- renderTable({
@@ -1622,15 +1669,16 @@ server <- function(input, output, session) {
       length(unique(as.character(ranking_tbl$Round))) > 1
     
     if (has_two_rounds) {
+      div(class = "result-card ranking-card",
       tagList(h4("Ranking Changes Between Rounds"),
               p("Changes in rankings and first-place support between Round 1 and Round 2."),
-              tableOutput("ranking_comparison_table"))
+              tableOutput("ranking_comparison_table")))
       
     } else {
-      
+      div(class = "result-card ranking-card",
       tagList(h4("Ranking Results"),
               p("Overall ranking of alternatives based on pooled expert responses."),
-              tableOutput("ranking_summary_table"))
+              tableOutput("ranking_summary_table")))
     }
   })
   
@@ -1693,55 +1741,7 @@ server <- function(input, output, session) {
       arrange(Question, `Rank (R2)`)
   })
   
-  output$round_comparison_table <- renderTable({
-    req(results())
-    
-    # Round comparison only makes sense when viewing all rounds
-    if (!is.null(input$round_filter) &&
-        input$round_filter != "All") {
-      return(NULL)
-    }
-    
-    summ <- results()$summaries %>%
-      filter(Question_Type %in% c("probability", "numeric"))
-    
-    if (is.null(summ) || nrow(summ) == 0) {
-      return(NULL)
-    }
-    
-    # Only build comparison if Round exists
-    if (!"Round" %in% names(summ)) {
-      return(NULL)
-    }
-    # Require at least two rounds
-    if (!all(c("1", "2") %in% unique(as.character(summ$Round)))) {
-      return(NULL)
-    }
-    r1 <- summ %>%
-      filter(as.character(Round) == "1") %>%
-      select(Question, EqW_Mean_R1 = EqW_Mean, ACW_Mean_R1 = ACW_Mean, Mean_AC_R1 = Mean_AC)
-    
-    r2 <- summ %>%
-      filter(as.character(Round) == "2") %>%
-      select(Question, EqW_Mean_R2 = EqW_Mean, ACW_Mean_R2 = ACW_Mean, Mean_AC_R2 = Mean_AC)
-    
-    left_join(r1, r2, by = "Question") %>%
-      mutate(`Δ Equal-weight mean` = EqW_Mean_R2 - EqW_Mean_R1,
-             `Δ AC-weighted mean` = ACW_Mean_R2 - ACW_Mean_R1,
-             `Δ Assessment confidence` = Mean_AC_R2 - Mean_AC_R1) %>%
-      
-      rename(`Equal-weight mean (R1)` = EqW_Mean_R1,
-             `Equal-weight mean (R2)` = EqW_Mean_R2,
-             `AC-weighted mean (R1)` = ACW_Mean_R1,
-             `AC-weighted mean (R2)` = ACW_Mean_R2,
-             `Average Assessment confidence (R1)` = Mean_AC_R1,
-             `Average Assessment confidence (R2)` = Mean_AC_R2) %>%
-      
-      mutate(across(where(is.numeric), ~ round(.x, 2)))
-  })
-  
   output$ranking_summary_table <- renderTable({
-    #print(plot_results()$ranking_summary_all)
     req(plot_results())
     ranking_tbl <- plot_results()$ranking_summary_all
     
