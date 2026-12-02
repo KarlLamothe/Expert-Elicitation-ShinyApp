@@ -2,12 +2,11 @@
 
 An R Shiny application developed to support structured expert elicitation for ecological decision-making under uncertainty.
 
-The application provides tools for summarizing, aggregating, and visualizing expert judgements expressed as probabilistic estimates.
-
 This repository contains two versions of the application:
 
 - **Version 1:** the original expert-elicitation framework using equal-weight aggregation.
 - **Version 2:** an expanded framework incorporating expert assessment confidence and optional multi-round elicitation.
+- **Version 3:** a generalized expert elicitation platform supporting probability, numeric, yes/no, and ranking questions with enhanced summaries, visualizations, and exports.
 
 ## Application Versions
 
@@ -99,6 +98,35 @@ Diagnostic visualizations currently highlight:
 
 Reports are exported as self-contained HTML documents suitable for review, archiving, and distribution to participants and stakeholders.
 
+---
+
+### Version 3: Multi-Question Expert Elicitation Framework
+
+`App Version 3` is the current implementation of the application.
+
+Version 3 expands the original elicitation framework beyond probabilistic estimation and supports multiple elicitation formats within a single analytical platform.
+
+Supported question types include:
+
+1. **Probability estimation**
+2. **Numeric estimation**
+3. **Yes/No questions**
+4. **Ranking questions**
+
+Version 3 retains:
+
+- Assessment Confidence weighting;
+- optional multi-round elicitation;
+- Google Sheets integration;
+- automated data validation;
+- downloadable templates;
+- visual summaries; and
+- exportable analytical outputs.
+
+Version 3 introduces question-type-specific visualizations, summaries, and analyses while maintaining compatibility with datasets developed for Versions 1 and 2.
+
+Question-specific outputs are generated automatically based on the elicitation format being analyzed.
+
 ## Repository Structure
 
 ```text
@@ -115,15 +143,24 @@ Expert-Elicitation-ShinyApp/
 │   ├── Functions and Helpers/
 │   └── README.md
 │
-└── App Version 2/
-    ├── App-Server.R
-    ├── App-UI.R
-    ├── Run-Application.R
+├── App Version 2/
+│   ├── Data/
+│   ├── Functions and Helpers/
+│   ├── Reporting/
+│   ├── App-Server.R
+│   ├── App-UI.R
+│   ├── Google-Sheets-Setup.md
+│   ├── README.md
+│   └── Run-Application.R
+│
+└── App Version 3/
     ├── Data/
     ├── Functions and Helpers/
-    ├── Reporting/
+    ├── App-Server.R
+    ├── App-UI.R
     ├── Google-Sheets-Setup.md
-    └── README.md
+    ├── README.md
+    └── Run-Application.R
 ```
 
 ## Version Overview
@@ -131,7 +168,8 @@ Expert-Elicitation-ShinyApp/
 | Version | Description | Status |
 |---------|-------------|--------|
 | Version 1 | Original expert elicitation framework using equal-weight aggregation | Archived |
-| Version 2 | Expert elicitation framework incorporating assessment confidence, optional multi-round elicitation, and facilitator reporting | Active development |
+| Version 2 | Expert elicitation framework incorporating assessment confidence, optional multi-round elicitation, and facilitator reporting | Archived |
+| Version 3 | Multi-question expert elicitation platform supporting probability, numeric, yes/no, and ranking questions | Active development |
 
 ## Running the Application
 
@@ -151,9 +189,11 @@ Additional information about the methodology, required inputs, application struc
 
 ## Development
 
-Current development is focused on Version 2.
+Version 3 is the current release of the application.
 
-Changes to the application are tracked using Git, allowing previous implementations of the model to remain available while development of the current version is documented through the repository's commit history.
+Previous versions are retained to preserve the implementations associated with earlier publications and support reproducibility. Development continues through version-specific development branches, while stable releases are maintained within the repository.
+
+Changes to the application are tracked using Git, providing a complete development history and preserving earlier implementations of the framework.
 
 ## Author
 
