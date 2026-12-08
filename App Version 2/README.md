@@ -15,7 +15,7 @@ As in Version 1, experts characterize uncertainty by providing:
 
 These three estimates are used to represent each expert's judgement as a PERT distribution.
 
-Version 2 additionally allows each expert to report an assessment confidence from **0 to 100**, representing the self-reported confidence the expert places in the elicited judgement. Assessment confidence modifies the relative contribution of each expert to the pooled distribution while leaving the expert's individual PERT distribution unchanged.
+Version 2 additionally allows each expert to report an assessment confidence from **0 to 10**, representing the self-reported confidence the expert places in the elicited judgement. Assessment confidence modifies the relative contribution of each expert to the pooled distribution while leaving the expert's individual PERT distribution unchanged.
 
 The application calculates both the original equal-weight aggregation and the self-reported assessment confidence-weighted aggregation, allowing the influence of Assessment Confidence on group-level results to be evaluated directly.
 
@@ -161,13 +161,13 @@ The lowest and highest plausible probabilities must also define an interval with
 \mathrm{LPP} < \mathrm{HPP}
 ```
 
-If assessment confidence is provided, valid values range from 0 to 100:
+If assessment confidence is provided, valid values range from 0 to 10:
 
 ```math
-0 \leq \mathrm{AC} \leq 100
+0 \leq \mathrm{AC} \leq 10
 ```
 
-A missing assessment confidence is permitted and is currently interpreted by the application as an assessment confidence of 100.
+A missing assessment confidence is permitted and is currently interpreted by the application as an assessment confidence of 10.
 
 The application checks for:
 
@@ -177,7 +177,7 @@ The application checks for:
 - highest plausible probabilities that are greater than or equal to 1;
 - best-guess probabilities that fall outside the corresponding lowest and highest plausible estimates;
 - plausible intervals with zero or negative width;
-- assessment confidence values outside the permitted range of 0 to 100;
+- assessment confidence values outside the permitted range of 0 to 10;
 - missing Question or Participant fields within submitted responses;
 - missing Round values when a Round column is being used; and
 - duplicate responses from the same participant for the same Question and Round.
@@ -385,7 +385,7 @@ f_{\mathrm{AC}}(x)
 
 Experts reporting higher assessment confidence therefore contribute more strongly to the pooled distribution than experts reporting lower assessment confidence.
 
-The weighting is relative within each question and round. For example, if three experts report Assessment Confidence values of 100, 50, and 50, their normalized contributions to the pooled distribution are:
+The weighting is relative within each question and round. For example, if three experts report Assessment Confidence values of 10, 5, and 5, their normalized contributions to the pooled distribution are:
 
 - Expert 1: 0.50
 - Expert 2: 0.25
@@ -398,13 +398,13 @@ If all experts report the same assessment confidence, the normalized weights are
 For example:
 
 ```text
-20, 20, 20, 20
+2, 2, 2, 2
 ```
 
 and:
 
 ```text
-100, 100, 100, 100
+10, 10, 10, 10
 ```
 
 both produce normalized weights of:
@@ -429,7 +429,7 @@ In this situation:
 
 ### Missing Assessment Confidence
 
-Assessment confidence values are constrained to the range from 0 to 100.
+Assessment confidence values are constrained to the range from 0 to 10.
 
 If an assessment confidence value is missing, or if no assessment confidence column is supplied, missing assessment confidence values are not imputed. The associated probability assessment remains included in the equal-weight pool but is excluded from the assessment confidence-weighted pool. Confidence-weighted aggregation is calculated only when at least two participants report assessment confidence and the sum of the reported values is greater than zero.
 
@@ -483,8 +483,6 @@ Nsim = 10,000
 ```
 
 samples are generated for each aggregation approach.
-
-The application additionally generates moment-matched Beta distributions based on the simulated mean and variance of the pooled distributions. These provide a simplified parametric representation of the corresponding mixture distributions.
 
 ## Repository Structure
 

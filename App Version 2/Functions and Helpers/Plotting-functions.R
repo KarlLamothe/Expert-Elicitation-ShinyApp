@@ -4,7 +4,6 @@
 # LPP / BGP / HPP per participant faceted by Question
 build_density_plot <- function(r,
                                show_individual = TRUE,
-                               show_beta = TRUE,
                                show_AC_mix = TRUE,
                                facet_cols = NULL) {
   
@@ -36,13 +35,6 @@ build_density_plot <- function(r,
       data = r$dens_mix_w_all,aes(x = p, y = density, color = "AC-weighted mixture"),
       linewidth = 0.8)}
   
-  # Beta approximation
-  if (isTRUE(show_beta)) {
-    p <- p + geom_line(
-      data = r$beta_all,
-      aes( x = p,y = density, color = "Beta approximation"),
-      linewidth = 0.8, linetype="dashed")}
-  
   # Faceting
   if ("Question_Round" %in% names(r$dens_mix_all)) {
     
@@ -62,7 +54,6 @@ build_density_plot <- function(r,
   }
 
 build_hist_plot <- function(r,
-                            show_beta = TRUE,
                             show_AC_mix = TRUE,
                             facet_cols = NULL) {
   
@@ -120,12 +111,6 @@ build_hist_plot <- function(r,
                           color = "AC-weighted mixture",
                           linetype = "AC-weighted mixture"),lwd = 0.5)}
   
-  if (isTRUE(show_beta)) {
-    p <- p +geom_line(data = r$beta_all, aes(x = p, y = density,
-                                             color = "Beta approximation",
-                                             linetype = "Beta approximation"),
-                      lwd = 0.5)}
-  
   # Faceting
   if ("Question_Round" %in% names(samples_plot)) {
     p <- p +facet_wrap(~ Question_Round, ncol = n_facet_cols,scales = "free_y")
@@ -141,7 +126,6 @@ build_hist_plot <- function(r,
 
 build_cdf_plot <- function(r,
                            show_individual = TRUE,
-                           show_beta = TRUE,
                            show_AC_mix = TRUE,
                            facet_cols = NULL) {
   
@@ -165,14 +149,7 @@ build_cdf_plot <- function(r,
                            color = "AC-weighted mixture",
                            linetype = "AC-weighted mixture"),lwd = 0.5)
   }
-  
-  if (isTRUE(show_beta)) {
-    p <- p + geom_line(data = r$cdf_beta_all, aes(p, cdf,
-                                                  color = "Beta approximation",
-                                                  linetype = "Beta approximation"),
-                       lwd = 0.5)
-  }
-  
+
   if (isTRUE(show_individual)) {
     p <- p +
       geom_line(data = r$cdf_ind_all, aes(p, cdf, color = id), alpha = 0.5,

@@ -51,12 +51,20 @@ server <- function(input, output, session) {
         Lowest_Plausible_Pr = c(0.20, 0.30, 0.25, 0.35),
         Best_Guess_Pr = c(0.40, 0.50, 0.50, 0.55),
         Highest_Plausible_Pr = c(0.60, 0.75, 0.70, 0.75),
-        Assessment_Confidence = c(70, 65, 85, 75))
+        Assessment_Confidence = c(7, 6, 9, 8))
       write.csv(template, file, row.names = FALSE, na = "")
     },
     contentType = "text/csv"
   )
   
+  observeEvent(input$csv_file, {
+    req(input$csv_file)
+    df <- read.csv(input$csv_file$datapath,
+                   stringsAsFactors = FALSE,
+                   check.names = FALSE)
+    showNotification(paste("Successfully loaded", nrow(df), "responses with",
+                           ncol(df), "columns."), type = "message",duration = 5)
+  })
   ###########################################################################
   # DATA STATUS INDICATOR
   # Displays whether expert responses have been loaded and, when available, 
@@ -247,11 +255,20 @@ server <- function(input, output, session) {
   ###########################################################################
   output$question_filter_ui <- renderUI({
     req(raw_df(), input$col_question)
-    if (identical(input$col_question, "<none>")) return(NULL)
+    if (identical(input$col_question, "<none>")) {
+      return(NULL)
+    }
     qs <- unique(raw_df()[[input$col_question]])
     qs <- qs[order(as.numeric(qs))]
-    selectInput("question_multi", "Questions to display",
-                choices = c("All", qs), selected = "All", multiple = TRUE)
+    question_choices <- setNames(qs, paste("Question", qs))
+    shinyWidgets::virtualSelectInput(
+      inputId = "question_multi",
+      label = "Questions to display",
+      choices = question_choices,
+      selected = qs,
+      multiple = TRUE,
+      search = FALSE,
+      selectAll = TRUE)
   })
   
   output$round_filter_ui <- renderUI({
@@ -334,14 +351,7 @@ server <- function(input, output, session) {
           footer = modalButton("Close"), easyClose = TRUE, size = "l"))
       return(NULL)
     }
-    
-    # If one or more questions chosen (not "All"), filter to those
-    if (has_q && !is.null(input$question_multi)) {
-      sel <- setdiff(input$question_multi, "All")
-      if (length(sel) > 0) {
-        df <- df %>% filter(.data[[q_col]] %in% sel)
-      }
-    }
+  
     qs <- unique(df[[q_col]])
     
     # -------------------------------------------------------------------------
@@ -488,10 +498,6 @@ server <- function(input, output, session) {
         lapply(res_list, function(r) r$facet$mixture_w))
       dens_ind_all <- bind_rows(
         lapply(res_list, function(r) r$facet$individual))
-      beta_all <- bind_rows(
-        lapply(res_list, function(r) r$facet$beta))
-      beta_w_all <- bind_rows(
-        lapply(res_list, function(r) r$facet$beta_w))
       cdf_mix_all <- bind_rows(
         lapply(res_list, function(r) r$facet$cdf_mixture))
       cdf_mix_w_all <- bind_rows(
@@ -500,10 +506,6 @@ server <- function(input, output, session) {
         lapply(res_list, function(r) r$facet$cdf_emp))
       cdf_emp_w_all <- bind_rows(
         lapply(res_list, function(r) r$facet$cdf_emp_w))
-      cdf_beta_all <- bind_rows(
-        lapply(res_list, function(r) r$facet$cdf_beta))
-      cdf_beta_w_all <- bind_rows(
-        lapply(res_list, function(r) r$facet$cdf_beta_w))
       cdf_ind_all <- bind_rows(
         lapply(res_list, function(r) r$facet$cdf_individual))
       samples_all <- bind_rows(
@@ -543,18 +545,6 @@ server <- function(input, output, session) {
               res_list[[q]][[rnd]]$facet$individual %>%
                 mutate(Round = rnd, .after = Question)}))}))
       
-      beta_all <- bind_rows(
-        lapply(names(res_list), function(q) {
-          bind_rows(lapply(names(res_list[[q]]), function(rnd) {
-              res_list[[q]][[rnd]]$facet$beta %>%
-                mutate(Round = rnd, .after = Question)}))}))
-      
-      beta_w_all <- bind_rows(
-        lapply(names(res_list), function(q) {
-          bind_rows(lapply(names(res_list[[q]]), function(rnd) {
-              res_list[[q]][[rnd]]$facet$beta_w %>%
-                mutate(Round = rnd, .after = Question)}))}))
-      
       cdf_mix_all <- bind_rows(
         lapply(names(res_list), function(q) {
           bind_rows(lapply(names(res_list[[q]]), function(rnd) {
@@ -577,18 +567,6 @@ server <- function(input, output, session) {
         lapply(names(res_list), function(q) {
           bind_rows(lapply(names(res_list[[q]]), function(rnd) {
               res_list[[q]][[rnd]]$facet$cdf_emp_w %>%
-                mutate(Round = rnd, .after = Question)}))}))
-      
-      cdf_beta_all <- bind_rows(
-        lapply(names(res_list), function(q) {
-          bind_rows(lapply(names(res_list[[q]]), function(rnd) {
-              res_list[[q]][[rnd]]$facet$cdf_beta %>%
-                mutate(Round = rnd, .after = Question)}))}))
-      
-      cdf_beta_w_all <- bind_rows(
-        lapply(names(res_list), function(q) {
-          bind_rows(lapply(names(res_list[[q]]), function(rnd) {
-              res_list[[q]][[rnd]]$facet$cdf_beta_w %>%
                 mutate(Round = rnd, .after = Question)}))}))
       
       cdf_ind_all <- bind_rows(
@@ -640,16 +618,6 @@ server <- function(input, output, session) {
           paste0("Question ", Question, "\nRound ", Round),
           levels = question_round_levels))
       
-      cdf_beta_all <- cdf_beta_all %>%
-        mutate(Question_Round = factor(
-          paste0("Question ", Question, "\nRound ", Round), 
-          levels = question_round_levels))
-      
-      cdf_beta_w_all <- cdf_beta_w_all %>%
-        mutate(Question_Round = factor(
-          paste0("Question ", Question, "\nRound ", Round), 
-          levels = question_round_levels))
-      
       cdf_ind_all <- cdf_ind_all %>%
         mutate(Question_Round = factor(
           paste0("Question ", Question, "\nRound ", Round),
@@ -669,11 +637,6 @@ server <- function(input, output, session) {
         mutate(Question_Round = factor(
           paste0("Question ", Question, "\nRound ", Round),
           levels = question_round_levels))
-      
-      beta_all <- beta_all %>%
-        mutate(Question_Round = factor(
-          paste0("Question ", Question, "\nRound ", Round),
-          levels = question_round_levels ))
     }
     
     list(
@@ -681,28 +644,69 @@ server <- function(input, output, session) {
       dens_mix_all   = dens_mix_all,
       dens_mix_w_all = dens_mix_w_all,
       dens_ind_all   = dens_ind_all,
-      beta_all       = beta_all,
-      beta_w_all     = beta_w_all,
       cdf_mix_all    = cdf_mix_all,
       cdf_mix_w_all  = cdf_mix_w_all,
       cdf_emp_all    = cdf_emp_all,
       cdf_emp_w_all  = cdf_emp_w_all,
-      cdf_beta_all   = cdf_beta_all,
-      cdf_beta_w_all = cdf_beta_w_all,
       cdf_ind_all    = cdf_ind_all,
       samples_all    = samples_all
     )
   }, ignoreInit = TRUE)
   
   plot_results <- reactive({
+    
     req(results())
+    
     r <- results()
-    if (is.null(input$round_filter) ||
-        input$round_filter == "All") {
-      return(r)
+    
+    # --------------------------------------------------
+    # Question filter
+    # --------------------------------------------------
+    
+    if (!is.null(input$question_multi)) {
+      
+      sel <- as.character(input$question_multi)
+      
+      r$summaries <- r$summaries %>%
+        filter(as.character(Question) %in% sel)
+      
+      r$dens_mix_all <- r$dens_mix_all %>%
+        filter(as.character(Question) %in% sel)
+      
+      r$dens_mix_w_all <- r$dens_mix_w_all %>%
+        filter(as.character(Question) %in% sel)
+      
+      r$dens_ind_all <- r$dens_ind_all %>%
+        filter(as.character(Question) %in% sel)
+      
+      r$cdf_mix_all <- r$cdf_mix_all %>%
+        filter(as.character(Question) %in% sel)
+      
+      r$cdf_mix_w_all <- r$cdf_mix_w_all %>%
+        filter(as.character(Question) %in% sel)
+      
+      r$cdf_emp_all <- r$cdf_emp_all %>%
+        filter(as.character(Question) %in% sel)
+      
+      r$cdf_emp_w_all <- r$cdf_emp_w_all %>%
+        filter(as.character(Question) %in% sel)
+      
+      r$cdf_ind_all <- r$cdf_ind_all %>%
+        filter(as.character(Question) %in% sel)
+      
+      r$samples_all <- r$samples_all %>%
+        filter(as.character(Question) %in% sel)
     }
-    selected_round <- as.character(input$round_filter)
-    if ("Round" %in% names(r$summaries)) {
+    
+    # --------------------------------------------------
+    # Round filter
+    # --------------------------------------------------
+    
+    if (!is.null(input$round_filter) &&
+        input$round_filter != "All" &&
+        "Round" %in% names(r$summaries)) {
+      
+      selected_round <- as.character(input$round_filter)
       
       r$summaries <- r$summaries %>%
         filter(as.character(Round) == selected_round)
@@ -714,12 +718,6 @@ server <- function(input, output, session) {
         filter(as.character(Round) == selected_round)
       
       r$dens_ind_all <- r$dens_ind_all %>%
-        filter(as.character(Round) == selected_round)
-      
-      r$beta_all <- r$beta_all %>%
-        filter(as.character(Round) == selected_round)
-      
-      r$beta_w_all <- r$beta_w_all %>%
         filter(as.character(Round) == selected_round)
       
       r$cdf_mix_all <- r$cdf_mix_all %>%
@@ -734,12 +732,6 @@ server <- function(input, output, session) {
       r$cdf_emp_w_all <- r$cdf_emp_w_all %>%
         filter(as.character(Round) == selected_round)
       
-      r$cdf_beta_all <- r$cdf_beta_all %>%
-        filter(as.character(Round) == selected_round)
-      
-      r$cdf_beta_w_all <- r$cdf_beta_w_all %>%
-        filter(as.character(Round) == selected_round)
-      
       r$cdf_ind_all <- r$cdf_ind_all %>%
         filter(as.character(Round) == selected_round)
       
@@ -748,7 +740,9 @@ server <- function(input, output, session) {
     }
     
     r
+    
   })
+  
   
   ###########################################################################
   # Single PNG downloads (use current selections in results()) 
@@ -824,7 +818,6 @@ server <- function(input, output, session) {
       dims <- export_dimensions(r)
       g <- build_density_plot(r,
         show_individual = isTRUE(input$show_individual),
-        show_beta = isTRUE(input$show_beta),
         show_AC_mix = isTRUE(input$show_AC_mix),
         facet_cols = dims$facet_cols)
       
@@ -844,31 +837,6 @@ server <- function(input, output, session) {
     }
   )
   
-  output$download_hist_png <- downloadHandler(
-    filename = function() {
-      paste0("histogram_", format(Sys.time(), "%Y%m%d_%H%M"), ".png")
-    },
-    content = function(file) {
-      req(results())
-      r <- results()
-      dims <- export_dimensions(r)
-      g <- build_hist_plot(r,
-        show_beta = isTRUE(input$show_beta),
-        show_AC_mix = isTRUE(input$show_AC_mix),
-        facet_cols = dims$facet_cols)
-      
-      g_export <- g + theme_export + theme(
-          legend.position = "bottom",
-          legend.direction = "horizontal",
-          legend.text = element_text(size = 9),
-          legend.key.width = grid::unit(1.2, "cm"))
-      
-      ggsave(filename = file, plot = g_export, width = dims$width,
-             height = dims$height, dpi = 600, units = "in", bg = "white",
-             limitsize = FALSE)
-    }
-  )
-  
   output$download_cdf_png <- downloadHandler(
     filename = function() {
       paste0("cdf_", format(Sys.time(), "%Y%m%d_%H%M"), ".png")
@@ -879,7 +847,6 @@ server <- function(input, output, session) {
       dims <- export_dimensions(r)
       g <- build_cdf_plot(r,
         show_individual = isTRUE(input$show_individual),
-        show_beta = isTRUE(input$show_beta),
         show_AC_mix = isTRUE(input$show_AC_mix),
         facet_cols = dims$facet_cols)
       
@@ -908,17 +875,16 @@ server <- function(input, output, session) {
       dims <- export_dimensions(r)
       facet_cols <- dims$facet_cols
       show_ind     <- isTRUE(input$show_individual)
-      show_beta    <- isTRUE(input$show_beta)
       show_AC_mix <- isTRUE(input$show_AC_mix)
       
       # Build plots (respecting current toggle states)
       g1 <- build_density_plot(r, show_individual = show_ind,
-                               show_beta = show_beta, show_AC_mix = show_AC_mix,
+                               show_AC_mix = show_AC_mix,
                                facet_cols = facet_cols)
-      g2 <- build_hist_plot(r, show_beta = show_beta, show_AC_mix = show_AC_mix,
+      g2 <- build_hist_plot(r, show_AC_mix = show_AC_mix,
                             facet_cols = facet_cols)
       g3 <- build_cdf_plot(r, show_individual = show_ind,
-                           show_beta = show_beta, show_AC_mix = show_AC_mix,
+                           show_AC_mix = show_AC_mix,
                            facet_cols = facet_cols)
       g4 <- build_individuals_plot(
         df_raw = raw_df(),
@@ -960,15 +926,11 @@ server <- function(input, output, session) {
       dir.create(outdir, showWarnings = FALSE)
       
       f1 <- file.path(outdir, paste0("density_",   Sys.Date(), ".png"))
-      f2 <- file.path(outdir, paste0("histogram_", Sys.Date(), ".png"))
       f3 <- file.path(outdir, paste0("cdf_",       Sys.Date(), ".png"))
       f4 <- file.path(outdir, paste0("individuals_", Sys.Date(), ".png"))
       
       ggsave(f1, g1,width = dims$width,height = dims$height,
              dpi = 600,units = "in",bg = "white",limitsize = FALSE)
-      
-      ggsave(f2, g2,width = dims$width,height = dims$height,dpi = 600,
-             units = "in",bg = "white",limitsize = FALSE)
       
       ggsave(f3, g3,width = dims$width,height = dims$height,dpi = 600,
              units = "in",bg = "white",limitsize = FALSE)
@@ -982,7 +944,7 @@ server <- function(input, output, session) {
       
       # Zip them up
       oldwd <- setwd(outdir); on.exit(setwd(oldwd), add = TRUE)
-      zip(zipfile = file, files = basename(c(f1, f2, f3, f4,f_summary_csv)))
+      zip(zipfile = file, files = basename(c(f1, f3, f4,f_summary_csv)))
     }
   )
   
@@ -1072,18 +1034,8 @@ server <- function(input, output, session) {
     
     build_density_plot(r = plot_results(),
       show_individual = isTRUE(input$show_individual),
-      show_beta       = isTRUE(input$show_beta),
       show_AC_mix    = isTRUE(input$show_AC_mix),
       facet_cols      = NULL   )
-  })
-  
-  # Plots: Histogram + Beta fit (faceted by full label)
-  output$plot_hist <- renderPlot({
-    req(plot_results())
-    build_hist_plot(r = plot_results(),
-      show_beta       = isTRUE(input$show_beta),
-      show_AC_mix    = isTRUE(input$show_AC_mix),
-      facet_cols      = NULL)
   })
   
   # Plots: CDF comparison (faceted by full label)
@@ -1091,7 +1043,6 @@ server <- function(input, output, session) {
     req(plot_results())
     build_cdf_plot(r = plot_results(),
       show_individual = isTRUE(input$show_individual),
-      show_beta       = isTRUE(input$show_beta),
       show_AC_mix    = isTRUE(input$show_AC_mix),
       facet_cols      = NULL)
   })
@@ -1197,7 +1148,7 @@ server <- function(input, output, session) {
       # Mean Assessment confidence
       column(4, div(style = card_style,
                     div(style = value_style(delta_colour(conf_delta)),
-                        paste0(sprintf("%+.0f", conf_delta), "%")),
+                        paste0(sprintf("%+.1f", conf_delta), " points")),
                     div(style = label_style, "Δ Assessment confidence"))),
       
       # Equal-weight means across rounds
@@ -1235,7 +1186,7 @@ server <- function(input, output, session) {
                column(3,
                       div(style = card_style,
                           div(style = value_style("#245674"),
-                              paste0(round(s$Mean_AC), "%")),
+                              paste0(round(s$Mean_AC, 1), "/10")),
                           div(style = label_style, "Average assessment confidence"))),
                column(3, 
                       div(style = card_style,
@@ -1295,7 +1246,7 @@ server <- function(input, output, session) {
   # Summary table & download
   output$summary_table <- renderTable({
     req(plot_results())
-    plot_results()$summaries
+    format_summary_columns(plot_results()$summaries)
   })
   
   output$download_summary <- downloadHandler(
@@ -1304,7 +1255,7 @@ server <- function(input, output, session) {
     },
     
     content = function(file) {
-      out <- results()$summaries
+      out <- format_summary_columns(results()$summaries)
       if (!is.null(input$col_question_text) &&
           !identical(input$col_question_text, "<none>")) {
         question_lookup <- raw_df() %>%

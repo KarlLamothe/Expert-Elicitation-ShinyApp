@@ -20,19 +20,12 @@ summarize_question_pert <- function(df,
   
   # Standardize columns (string-safe)
   df2 <- df %>%
-    transmute(
-      id = .data[[id_col]],
-      a  = .data[[lpp_col]],
-      m  = .data[[bgp_col]],
-      b  = .data[[hpp_col]]
-    ) %>%
-    mutate(
-      a = pmin(a, b),
-      b = pmax(a, b),
+    transmute(id = .data[[id_col]], a = .data[[lpp_col]],
+              m = .data[[bgp_col]], b = .data[[hpp_col]]) %>%
+    mutate(a = pmin(a, b), b = pmax(a, b),
       m = pmin(pmax(m, a + 1e-8), b - 1e-8),
       alpha = 1 + lambda * (m - a) / (b - a),
-      beta  = 1 + lambda * (b - m) / (b - a)
-    )
+      beta  = 1 + lambda * (b - m) / (b - a))
   
   # Assessment Confidence:
   # Missing values remain missing and are excluded from the
@@ -41,7 +34,7 @@ summarize_question_pert <- function(df,
     raw_AC <- suppressWarnings(as.numeric(df[[AC_col]]))
     # Values have already been validated by the application,
     # but retain bounds defensively.
-    raw_AC <- pmax(pmin(raw_AC, 100), 0)
+    raw_AC <- pmax(pmin(raw_AC, 10), 0)
     df2$AC <- raw_AC
   } else {
     # No Assessment Confidence data were supplied
@@ -83,61 +76,35 @@ summarize_question_pert <- function(df,
   idx_eq <- sample.int(nrow(df2), Nsim, replace = TRUE)
   
   samples_eq <- df2$a[idx_eq] +
-    (df2$b[idx_eq] - df2$a[idx_eq]) *
-    rbeta(
-      Nsim,
-      df2$alpha[idx_eq],
-      df2$beta[idx_eq]
-    )
+    (df2$b[idx_eq] - df2$a[idx_eq]) * 
+    rbeta(Nsim, df2$alpha[idx_eq], df2$beta[idx_eq])
   
   # Assessment Confidence-weighted mixture
   if (AC_available) {
     
     ac_idx <- which(AC_observed)
-    
-    idx_w <- sample(
-      ac_idx,
-      Nsim,
-      replace = TRUE,
-      prob = w[ac_idx]
-    )
+    idx_w <- sample(ac_idx, Nsim, replace = TRUE, prob = w[ac_idx])
     
     samples_w <- df2$a[idx_w] +
       (df2$b[idx_w] - df2$a[idx_w]) *
-      rbeta(
-        Nsim,
-        df2$alpha[idx_w],
-        df2$beta[idx_w]
-      )
+      rbeta(Nsim, df2$alpha[idx_w], df2$beta[idx_w])
     
   } else {
     
     samples_w <- rep(NA_real_, Nsim)
   }
   
-  # Keep 'samples' as equal-weight for backward compatibility
-  # with existing plots
-  samples <- samples_eq
-  
   # Vectorized individual densities
   dens_individual <- df2 %>%
     select(id, a, b, alpha, beta, AC) %>%
     crossing(p = grid) %>%
-    mutate(
-      density = if_else(
-        p >= a & p <= b,
-        dbeta((p - a) / (b - a), alpha, beta) / (b - a),
-        0
-      )
-    )
+    mutate(density = if_else(p >= a & p <= b,
+                             dbeta((p - a) / (b - a), alpha, beta) / (b - a), 0))
   
   # Equal-weight Linear Opinion Pool
   dens_mixture <- dens_individual %>%
     group_by(p) %>%
-    summarise(
-      density = mean(density),
-      .groups = "drop"
-    )
+    summarise(density = mean(density), .groups = "drop")
   
   # AC-weighted Linear Opinion Pool
   if (AC_available) {
@@ -149,64 +116,12 @@ summarize_question_pert <- function(df,
     dens_mixture_w <- tibble(p = grid, density = NA_real_)
   }
   
-  # Moment-matched Beta: equal-weight
   m_hat <- mean(samples_eq)
-  v_hat <- var(samples_eq)
   
-  if (!is.finite(v_hat) || v_hat <= 1e-12) {
-    v_hat <- 1e-6
-  }
-  
-  ab_term <- max(m_hat * (1 - m_hat) / v_hat - 1, 2)
-  alpha_star <- m_hat * ab_term
-  beta_star  <- (1 - m_hat) * ab_term
-  grid_beta <- seq(0, 1, length.out = 1000)
-  
-  df_beta_fit <- data.frame(
-    p = grid_beta,
-    density = dbeta(
-      grid_beta,
-      alpha_star,
-      beta_star))
-  
-  # Moment-matched Beta: AC-weighted
-  if (AC_available) {
-    
-    m_hat_w <- mean(samples_w)
-    v_hat_w <- var(samples_w)
-    
-    if (!is.finite(v_hat_w) || v_hat_w <= 1e-12) {
-      v_hat_w <- 1e-6
-    }
-    
-    ab_term_w <- max(
-      m_hat_w * (1 - m_hat_w) / v_hat_w - 1,
-      2
-    )
-    
-    alpha_star_w <- m_hat_w * ab_term_w
-    beta_star_w  <- (1 - m_hat_w) * ab_term_w
-    
-    df_beta_fit_w <- data.frame(
-      p = grid_beta,
-      density = dbeta(
-        grid_beta,
-        alpha_star_w,
-        beta_star_w
-      )
-    )
-    
+  m_hat_w <- if (AC_available) {
+    mean(samples_w)
   } else {
-    
-    m_hat_w <- NA_real_
-    v_hat_w <- NA_real_
-    alpha_star_w <- NA_real_
-    beta_star_w <- NA_real_
-    
-    df_beta_fit_w <- data.frame(
-      p = grid_beta,
-      density = NA_real_
-    )
+    NA_real_
   }
   
   # Summary table
@@ -218,14 +133,14 @@ summarize_question_pert <- function(df,
     },
     
     # Equal-weight columns
-    EqW_Mean   = m_hat,
+    EqW_Mean   = mean(samples_eq),
     EqW_Median = median(samples_eq),
     EqW_5th    = as.numeric(quantile(samples_eq, 0.05)),
     EqW_95th   = as.numeric(quantile(samples_eq, 0.95)),
     
     # AC-weighted columns
     ACW_Mean = if (AC_available) {
-      m_hat_w
+      mean(samples_w)
     } else {
       NA_real_
     },
@@ -291,32 +206,19 @@ summarize_question_pert <- function(df,
     Hard_Union_HPP = max(df2$b),
     N_Participants = nrow(df2),
     Lambda = lambda,
-    Nsim = Nsim
-  )
+    Nsim = Nsim)
   
   # Cumulative density functions
   cdf_individual <- df2 %>%
     select(id, a, b, alpha, beta, AC) %>%
     crossing(p = grid) %>%
-    mutate(
-      cdf = case_when(
-        p <= a ~ 0,
-        p >= b ~ 1,
-        TRUE ~ pbeta(
-          (p - a) / (b - a),
-          alpha,
-          beta
-        )
-      )
-    )
+    mutate(cdf = case_when(p <= a ~ 0, p >= b ~ 1,
+                           TRUE ~ pbeta((p - a) / (b - a), alpha, beta)))
   
   # Equal-weight CDF mixture
   cdf_mixture <- cdf_individual %>%
     group_by(p) %>%
-    summarise(
-      cdf = mean(cdf),
-      .groups = "drop"
-    )
+    summarise(cdf = mean(cdf), .groups = "drop")
   
   # AC-weighted CDF mixture
   if (AC_available) {
@@ -330,65 +232,21 @@ summarize_question_pert <- function(df,
   
   # Empirical equal-weight CDF
   ec <- ecdf(samples_eq)
-  
-  cdf_emp <- data.frame(
-    p = grid,
-    cdf = ec(grid)
-  )
+  cdf_emp <- data.frame(p = grid, cdf = ec(grid))
   
   # Empirical AC-weighted CDF
   if (AC_available) {
-    
     ec_w <- ecdf(samples_w)
-    
-    cdf_emp_w <- data.frame(
-      p = grid,
-      cdf = ec_w(grid)
-    )
-    
+    cdf_emp_w <- data.frame(p = grid, cdf = ec_w(grid))
   } else {
-    
-    cdf_emp_w <- data.frame(
-      p = grid,
-      cdf = NA_real_
-    )
-  }
-  
-  # CDF of fitted Beta distributions
-  cdf_beta_fit <- data.frame(
-    p = grid_beta,
-    cdf = pbeta(
-      grid_beta,
-      alpha_star,
-      beta_star
-    )
-  )
-  
-  if (AC_available) {
-    
-    cdf_beta_fit_w <- data.frame(
-      p = grid_beta,
-      cdf = pbeta(
-        grid_beta,
-        alpha_star_w,
-        beta_star_w
-      )
-    )
-    
-  } else {
-    
-    cdf_beta_fit_w <- data.frame(
-      p = grid_beta,
-      cdf = NA_real_
-    )
+    cdf_emp_w <- data.frame(p = grid,  cdf = NA_real_)
   }
   
   # Facet-ready helper
   add_q <- function(df_fac) {
     df_fac %>%
-      mutate(
-        Question = if (is.null(question_label)) {
-          NA_character_
+      mutate(Question = if (is.null(question_label)) {
+        NA_character_
         } else {
           question_label
         }
@@ -410,35 +268,17 @@ summarize_question_pert <- function(df,
       mixture     = cdf_mixture,
       mixture_w   = cdf_mixture_w,
       empirical   = cdf_emp,
-      empirical_w = cdf_emp_w,
-      beta_fit    = cdf_beta_fit,
-      beta_fit_w  = cdf_beta_fit_w
-    ),
+      empirical_w = cdf_emp_w),
     
     facet = list(
       mixture        = add_q(dens_mixture),
       mixture_w      = add_q(dens_mixture_w),
       individual     = add_q(dens_individual),
-      beta           = add_q(df_beta_fit),
-      beta_w         = add_q(df_beta_fit_w),
       cdf_mixture    = add_q(cdf_mixture),
       cdf_mixture_w  = add_q(cdf_mixture_w),
       cdf_emp        = add_q(cdf_emp),
       cdf_emp_w      = add_q(cdf_emp_w),
-      cdf_beta       = add_q(cdf_beta_fit),
-      cdf_beta_w     = add_q(cdf_beta_fit_w),
-      cdf_individual = add_q(cdf_individual)
-    ),
-    
-    beta_fit_params = list(
-      alpha = alpha_star,
-      beta  = beta_star
-    ),
-    
-    beta_fit_params_w = list(
-      alpha = alpha_star_w,
-      beta  = beta_star_w
-    ),
+      cdf_individual = add_q(cdf_individual)),
     
     AC_available = AC_available,
     N_AC = N_AC,

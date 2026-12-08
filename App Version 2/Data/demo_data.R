@@ -40,13 +40,13 @@ demo_round1 <- data.frame(
   
   Assessment_Confidence = c(
     # Q1 - confident
-    85, 90, 80, 88, 92, 87,
+    8, 9, 8, 9, 9, 8,
     # Q2 - moderate confidence despite disagreement
-    70, 75, 72, 85, 88, 80,
+    7, 7, 7, 8, 9, 8,
     # Q3 - low confidence
-    25, 35, 20, 30, 25, 40,
+    2, 3, 2, 3, 2, 4,
     # Q4 - moderately confident
-    65, 70, 75, 78, 80, 72))
+    6, 7, 7, 8, 8, 7))
 
 demo_round1$Round <- 1
 
@@ -61,28 +61,28 @@ demo_round2$Round <- 2
 q1 <- demo_round2$Question == 1
 demo_round2$Best_Guess_Pr[q1] <-
   demo_round2$Best_Guess_Pr[q1] + c(0.01, 0.00, 0.02, 0.01, 0.00, 0.01)
-demo_round2$Assessment_Confidence[q1] <-
-  pmin(demo_round2$Assessment_Confidence[q1] + 5, 100)
+demo_round2$Assessment_Confidence[q1] <- c(9, 9, 9, 10, 10, 9)
+
 
 # Q2 - bimodal pattern persists but narrows slightly
 q2 <- demo_round2$Question == 2
 demo_round2$Best_Guess_Pr[q2] <- c(0.25, 0.30, 0.28, 0.65, 0.70, 0.62)
 demo_round2$Lowest_Plausible_Pr[q2] <- c(0.15, 0.20, 0.18, 0.50, 0.55, 0.48)
 demo_round2$Highest_Plausible_Pr[q2] <- c(0.45, 0.50, 0.42, 0.80, 0.85, 0.78)
-demo_round2$Assessment_Confidence[q2] <- c(80, 82, 78, 90, 92, 88)
+demo_round2$Assessment_Confidence[q2] <- c(8, 8, 7, 9, 9, 8)
 
 # Q3 - confidence improves somewhat after discussion
 q3 <- demo_round2$Question == 3
-demo_round2$Assessment_Confidence[q3] <- c(45, 50, 40, 50, 45, 55)
 demo_round2$Lowest_Plausible_Pr[q3] <- c(0.10, 0.15, 0.08, 0.15, 0.20, 0.10)
 demo_round2$Highest_Plausible_Pr[q3] <- c(0.65, 0.70, 0.60, 0.75, 0.80, 0.65)
+demo_round2$Assessment_Confidence[q3] <- c(5, 6, 5, 6, 5, 6)
 
 # Q4 - strong convergence after discussion
 q4 <- demo_round2$Question == 4
 demo_round2$Best_Guess_Pr[q4] <- c(0.55, 0.57, 0.58, 0.60, 0.59, 0.61)
 demo_round2$Lowest_Plausible_Pr[q4] <- c(0.40, 0.42, 0.45, 0.48, 0.46, 0.50)
 demo_round2$Highest_Plausible_Pr[q4] <- c(0.68, 0.70, 0.72, 0.74, 0.73, 0.75)
-demo_round2$Assessment_Confidence[q4] <- c(85, 88, 90, 92, 90, 88)
+demo_round2$Assessment_Confidence[q4] <- c(8, 8, 9, 9, 9, 8)
 
 ############################################################################
 # COMBINE ROUNDS

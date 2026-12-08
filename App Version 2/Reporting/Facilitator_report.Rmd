@@ -85,69 +85,21 @@ cat("<div class='key-findings-title'>Key Findings</div>")
 
 cat("<ul>")
 
-cat(
-  paste0(
-    "<li>",
-    generate_revision_narrative(report_data),
-    "</li>"
-  )
-)
+cat(paste0( "<li>", generate_revision_narrative(report_data), "</li>"))
 
-cat(
-  paste0(
-    "<li>",
-    generate_high_confidence_narrative(report_data),
-    "</li>"
-  )
-)
+cat(paste0( "<li>", generate_high_confidence_narrative(report_data), "</li>"))
 
-cat(
-  paste0(
-    "<li>",
-    generate_low_confidence_narrative(report_data),
-    "</li>"
-  )
-)
+cat(paste0( "<li>",generate_low_confidence_narrative(report_data), "</li>"))
 
-cat(
-  paste0(
-    "<li>",
-    generate_acw_effect_narrative(report_data),
-    "</li>"
-  )
-)
+cat(paste0( "<li>", generate_acw_effect_narrative(report_data), "</li>"))
 
-cat(
-  paste0(
-    "<li>",
-    generate_ac_change_narrative(report_data),
-    "</li>"
-  )
-)
+cat(paste0("<li>", generate_ac_change_narrative(report_data), "</li>"))
 
-cat(
-  paste0(
-    "<li>",
-    generate_stability_narrative(report_data),
-    "</li>"
-  )
-)
+cat(paste0( "<li>", generate_stability_narrative(report_data), "</li>"))
 
-cat(
-  paste0(
-    "<li>",
-    generate_spread_narrative(report_data),
-    "</li>"
-  )
-)
+cat(paste0( "<li>", generate_spread_narrative(report_data), "</li>"))
 
-cat(
-  paste0(
-    "<li>",
-    generate_participation_narrative(report_data),
-    "</li>"
-  )
-)
+cat(paste0( "<li>", generate_participation_narrative(report_data), "</li>"))
 
 cat("</ul>")
 cat("</div>")
@@ -184,8 +136,14 @@ report_data$participation %>%
 The table below summarizes all elicitation questions.
 
 ```{r}
-report_data$summary %>%
+report_data$summary_raw %>%
   select(Question, Round, EqW_Mean, ACW_Mean, Mean_AC, N_Participants) %>%
+  rename(
+    `Equal-weight Mean` = EqW_Mean,
+    `Assessment Confidence-weighted Mean` = ACW_Mean,
+    `Mean Assessment Confidence` = Mean_AC,
+    `Number of Participants` = N_Participants
+  ) %>%
   kbl(digits = 3) %>%
   kable_styling(bootstrap_options = c("striped", "hover", "condensed"),
                 full_width = FALSE, position = "left")
@@ -245,9 +203,12 @@ if(!is.null(report_data$stability)){
 The table below ranks questions by assessment confidence weighted effects.
 
 ```{r}
-acw_tbl <- report_data$summary %>%
-  select(Question,Round, EqW_Mean, ACW_Mean, ACW_Effect ) %>%
-  arrange(desc(abs(ACW_Effect)))
+acw_tbl <- report_data$summary_raw %>%
+  select(Question,Round, EqW_Mean, ACW_Mean, ACW_Effect) %>%
+    rename(`Equal-weight Mean` = EqW_Mean,
+           `Assessment Confidence-weighted Mean` = ACW_Mean,
+           `Effect of Assessment Confidence` = ACW_Effect) %>%
+  arrange(desc(abs(`Effect of Assessment Confidence`)))
 acw_tbl %>%
   kbl(digits = 3) %>%
   kable_styling(bootstrap_options = c("striped", "hover", "condensed"),
@@ -259,8 +220,11 @@ acw_tbl %>%
 The table below summarizes participant assessment confidence for each question.
 
 ```{r}
-report_data$summary %>%
+report_data$summary_raw %>%
   select(Question, Round, Mean_AC, Min_AC, Max_AC) %>%
+      rename(`Mean Assessment Confidence` = Mean_AC,
+             `Minimum Assessment Confidence` = Min_AC,
+             `Maximum Assessment Confidence` = Max_AC,) %>%
   kbl(digits = 3) %>%
   kable_styling(bootstrap_options = c("striped","hover","condensed"),
                 full_width = FALSE, position = "left")
@@ -274,7 +238,7 @@ The table below summarizes changes in mean assessment confidence between rounds.
 if(!is.null(report_data$ac_change)){
   report_data$ac_change %>%
     select(Question, `1`, `2`, AC_Change) %>%
-    rename(`Round 1` = `1`,`Round 2` = `2`) %>%
+    rename(`Round 1` = `1`,`Round 2` = `2`, `Change` = AC_Change) %>%
     kbl(digits = 3) %>%
     kable_styling(bootstrap_options = c("striped","hover","condensed"),
                   full_width = FALSE, position = "left")
@@ -290,6 +254,8 @@ The table below ranks questions according to the spread of the equal-weight pool
 ```{r}
 report_data$spread %>%
   select(Question, Round, EqW_5th, EqW_95th, Spread) %>%
+      rename(`Equal-weight 5% Percentile` = EqW_5th,
+           `Equal-weight 95% Percentile` = EqW_95th) %>%
   kbl(digits = 3) %>%
   kable_styling(bootstrap_options = c("striped","hover","condensed"),
                 full_width = FALSE, position = "left")
@@ -313,10 +279,29 @@ The table below summarizes participant retention for each question.
 if(!is.null(report_data$participation_change)){
   report_data$participation_change %>%
     select(Question, `1`, `2`,Participation_Retention) %>%
-    rename(`Round 1` = `1`,`Round 2` = `2`) %>%
+    rename(`Round 1` = `1`,`Round 2` = `2`, `Participant Retention` = Participation_Retention) %>%
     kbl(digits = 3) %>%
     kable_styling(bootstrap_options = c("striped", "hover","condensed"),
                   full_width = FALSE, position = "left")
   } else {
     knitr::asis_output("This diagnostic is only available when multiple elicitation rounds are analyzed.")
-}
+  }
+```
+
+# Question-by-Question Summary
+
+The table below summarizes changes in pooled estimates, assessment confidence, and distribution spread for each elicitation question. Change in confidence and spread indicate the change in mean assessment confidence and 90% confidence interval between rounds, respectively.
+
+```{r}
+report_data$question_summary %>%
+  select(EqW_Mean_R1,EqW_Mean_R2,Mean_Revision,Confidence_Change,Spread_Change)%>%
+  rename(
+    `Round 1 mean` = EqW_Mean_R1,
+    `Round 2 mean` = EqW_Mean_R2,
+    `Change in mean` = Mean_Revision,
+    `Change in confidence` = Confidence_Change,
+    `Change in spread` = Spread_Change) %>%
+  kbl(digits = 3) %>%
+  kable_styling(bootstrap_options = c("striped","hover","condensed"),
+                full_width = FALSE, position = "left")
+```
