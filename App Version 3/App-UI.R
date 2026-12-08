@@ -178,18 +178,25 @@ ui <- fluidPage(
       icon("sliders"), "Display Options"),
       br(),
       conditionalPanel(condition = "input.main_tab != 'hist'",
-                       checkboxInput("show_individual",
-                                     "Show individual expert curves", TRUE)),
-      checkboxInput("show_AC_mix",
-                    "Show assessment confidence-weighted mixture", TRUE),
-      conditionalPanel(condition = "output.show_beta_option", checkboxInput(
-        "show_beta", "Show Beta approximation", TRUE)),
+                       checkboxInput("show_individual", "Show individual expert curves", TRUE)),
+      
+      div(style = "display:flex; align-items:center; margin-bottom:10px;",
+          checkboxInput("show_AC_mix", "Show assessment confidence-weighted mixture",TRUE),
+          div(style = "margin-left:6px; margin-top:-8px;",
+              bslib::tooltip(icon("circle-info"),
+                             "Displays pooled distributions and summary statistics weighted according to participant assessment confidence scores."))),
+
       tags$details(tags$summary(
-        style = "cursor: pointer; font-weight: 600; user-select:none;",
-        "Advanced analysis settings"),
+        style = "cursor: pointer; font-weight: 600; user-select:none;", "Advanced analysis settings"),
         br(),
-        numericInput("lambda", "PERT shape (lambda)", value = 4, min = 1, step = 1),
-        numericInput("Nsim", "Mixture draws", value = 10000, min = 1000, step = 1000))))),
+        tagList(tags$label("PERT shape (lambda)",
+                           bslib::tooltip(icon("circle-info"),
+                                          "Controls how strongly the PERT distribution concentrates around the best guess estimate. Larger values place greater weight on the best guess.")),
+                numericInput("lambda", NULL, value = 4, min = 1, step = 1)),
+        tagList(tags$label("Mixture draws", bslib::tooltip(icon("circle-info"),
+                                                           "Number of Monte Carlo samples used when estimating summary statistics from the pooled distributions. Larger values reduce simulation variability.")),                                      
+                numericInput("Nsim", NULL, value = 10000, min = 1000, step = 1000))
+        )))),
     
     # ============================================================
     # ADVANCED COLUMN MAPPING

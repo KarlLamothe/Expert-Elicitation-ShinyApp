@@ -99,9 +99,7 @@ server <- function(input, output, session) {
                    paste(n_exp, "experts"))
           },
         tags$div(style = "font-size: 12px; color: #666666; margin-top: 3px;",
-                 paste("Updated",format(last_refresh(), "%I:%M:%S %p"))
-        )
-      )
+                 paste("Updated",format(last_refresh(), "%I:%M:%S %p"))))
     }
   })
   
@@ -147,8 +145,7 @@ server <- function(input, output, session) {
       return(NULL)
     }
     q_col <- input$col_question
-    if (!is.null(input$col_question_type) &&
-        input$col_question_type != "<none>" &&
+    if (!is.null(input$col_question_type) && input$col_question_type != "<none>" &&
         input$col_question_type %in% names(df)) {
       df %>%
         distinct(Question = .data[[q_col]],
@@ -245,27 +242,7 @@ server <- function(input, output, session) {
     any(df$Question_Type %in% c("probability", "numeric"))
   })
   outputOptions(output, "show_display_options", suspendWhenHidden = FALSE)
-  
-  # Beta Option Visibility
-  output$show_beta_option <- reactive({
-    req(raw_df())
-    df <- raw_df()
-    if (is.null(input$question_multi)) {
-      return(TRUE)
-    }
-    sel <- setdiff(input$question_multi, "All")
-    if (length(sel) > 0) {
-      df <- df %>%
-        filter(as.character(.data[[input$col_question]]) %in%
-            as.character(sel))
-    }
-    if (!"Question_Type" %in% names(df)) {
-      return(TRUE)
-    }
-    any(df$Question_Type == "probability")
-  })
-  outputOptions(output, "show_beta_option", suspendWhenHidden = FALSE)
-  
+
   # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   # INPUT COLUMN MAPPING
   # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
@@ -344,11 +321,20 @@ server <- function(input, output, session) {
   # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   output$question_filter_ui <- renderUI({
     req(raw_df(), input$col_question)
-    if (identical(input$col_question, "<none>")) return(NULL)
+    if (identical(input$col_question, "<none>")) {
+      return(NULL)
+    }
     qs <- unique(raw_df()[[input$col_question]])
     qs <- qs[order(as.numeric(qs))]
-    selectInput("question_multi", "Questions to display",
-                choices = c("All", qs), selected = "All", multiple = TRUE)
+    question_choices <- setNames(qs, paste("Question", qs))
+    shinyWidgets::virtualSelectInput(
+      inputId = "question_multi",
+      label = "Questions to display",
+      choices = question_choices,
+      selected = qs,
+      multiple = TRUE,
+      search = FALSE,
+      selectAll = TRUE)
   })
   
   output$round_filter_ui <- renderUI({
@@ -707,10 +693,6 @@ server <- function(input, output, session) {
         lapply(res_list, function(r) r$facet$mixture_w))
       dens_ind_all <- bind_rows(
         lapply(res_list, function(r) r$facet$individual))
-      beta_all <- bind_rows(
-        lapply(res_list, function(r) r$facet$beta))
-      beta_w_all <- bind_rows(
-        lapply(res_list, function(r) r$facet$beta_w))
       cdf_mix_all <- bind_rows(
         lapply(res_list, function(r) r$facet$cdf_mixture))
       cdf_mix_w_all <- bind_rows(
@@ -719,10 +701,6 @@ server <- function(input, output, session) {
         lapply(res_list, function(r) r$facet$cdf_emp))
       cdf_emp_w_all <- bind_rows(
         lapply(res_list, function(r) r$facet$cdf_emp_w))
-      cdf_beta_all <- bind_rows(
-        lapply(res_list, function(r) r$facet$cdf_beta))
-      cdf_beta_w_all <- bind_rows(
-        lapply(res_list, function(r) r$facet$cdf_beta_w))
       cdf_ind_all <- bind_rows(
         lapply(res_list, function(r) r$facet$cdf_individual))
       samples_all <- bind_rows(
@@ -764,16 +742,6 @@ server <- function(input, output, session) {
           bind_rows(lapply(names(res_list[[q]]), function(rnd) {
             extract_facet(res_list[[q]][[rnd]], "individual", rnd)}))}))
       
-      beta_all <- bind_rows(
-        lapply(names(res_list), function(q) {
-          bind_rows(lapply(names(res_list[[q]]), function(rnd) {
-            extract_facet(res_list[[q]][[rnd]], "beta", rnd)}))}))
-      
-      beta_w_all <- bind_rows(
-        lapply(names(res_list), function(q) {
-          bind_rows(lapply(names(res_list[[q]]), function(rnd) {
-            extract_facet(res_list[[q]][[rnd]], "beta_w", rnd)}))}))
-      
       cdf_mix_all <- bind_rows(
         lapply(names(res_list), function(q) {
           bind_rows(lapply(names(res_list[[q]]), function(rnd) {
@@ -794,16 +762,6 @@ server <- function(input, output, session) {
           bind_rows(lapply(names(res_list[[q]]), function(rnd) {
             extract_facet(res_list[[q]][[rnd]], "cdf_emp_w", rnd)}))}))
       
-      cdf_beta_all <- bind_rows(
-        lapply(names(res_list), function(q) {
-          bind_rows(lapply(names(res_list[[q]]), function(rnd) {
-            extract_facet(res_list[[q]][[rnd]], "cdf_beta", rnd)}))}))
-      
-      cdf_beta_w_all <- bind_rows(
-        lapply(names(res_list), function(q) {
-          bind_rows(lapply(names(res_list[[q]]), function(rnd) {
-            extract_facet(res_list[[q]][[rnd]], "cdf_beta_w", rnd)}))}))
-      
       cdf_ind_all <- bind_rows(
         lapply(names(res_list), function(q) {
           bind_rows(lapply(names(res_list[[q]]), function(rnd) {
@@ -812,9 +770,8 @@ server <- function(input, output, session) {
       # Create descriptive Question × Round labels used across all
       # multi-round visualizations.
       plot_objects <- c("dens_mix_all", "dens_mix_w_all", "dens_ind_all",
-                        "beta_all", "beta_w_all",
                         "cdf_mix_all", "cdf_mix_w_all", "cdf_emp_all",
-                        "cdf_emp_w_all", "cdf_beta_all", "cdf_beta_w_all", "cdf_ind_all")
+                        "cdf_emp_w_all", "cdf_ind_all")
       
       for (obj in plot_objects) {
         tmp <- get(obj)
@@ -867,17 +824,10 @@ server <- function(input, output, session) {
       cdf_mix_w_all <- add_question_round(cdf_mix_w_all, question_round_levels)
       cdf_emp_all   <- add_question_round(cdf_emp_all, question_round_levels)
       cdf_emp_w_all <- add_question_round(cdf_emp_w_all, question_round_levels)
-      
-      cdf_beta_all  <- add_question_round(cdf_beta_all, question_round_levels)
-      cdf_beta_w_all <- add_question_round(cdf_beta_w_all, question_round_levels)
       cdf_ind_all   <- add_question_round(cdf_ind_all, question_round_levels)
-      
       dens_mix_all  <- add_question_round(dens_mix_all, question_round_levels)
       dens_mix_w_all <- add_question_round(dens_mix_w_all, question_round_levels)
       dens_ind_all  <- add_question_round(dens_ind_all, question_round_levels)
-      
-      beta_all      <- add_question_round(beta_all, question_round_levels)
-      beta_w_all    <- add_question_round(beta_w_all, question_round_levels)
     }
     
     #############################################################################
@@ -891,14 +841,10 @@ server <- function(input, output, session) {
       dens_mix_all   = dens_mix_all,
       dens_mix_w_all = dens_mix_w_all,
       dens_ind_all   = dens_ind_all,
-      beta_all       = beta_all,
-      beta_w_all     = beta_w_all,
       cdf_mix_all    = cdf_mix_all,
       cdf_mix_w_all  = cdf_mix_w_all,
       cdf_emp_all    = cdf_emp_all,
       cdf_emp_w_all  = cdf_emp_w_all,
-      cdf_beta_all   = cdf_beta_all,
-      cdf_beta_w_all = cdf_beta_w_all,
       cdf_ind_all    = cdf_ind_all,
       samples_all    = samples_all)}, ignoreInit = TRUE)
   
@@ -929,17 +875,11 @@ server <- function(input, output, session) {
       r$dens_mix_w_all <- filter_round(r$dens_mix_w_all, selected_round)
       r$dens_ind_all   <- filter_round(r$dens_ind_all, selected_round)
       
-      r$beta_all       <- filter_round(r$beta_all, selected_round)
-      r$beta_w_all     <- filter_round(r$beta_w_all, selected_round)
-      
       r$cdf_mix_all    <- filter_round(r$cdf_mix_all, selected_round)
       r$cdf_mix_w_all  <- filter_round(r$cdf_mix_w_all, selected_round)
       
       r$cdf_emp_all    <- filter_round(r$cdf_emp_all, selected_round)
       r$cdf_emp_w_all  <- filter_round(r$cdf_emp_w_all, selected_round)
-      
-      r$cdf_beta_all   <- filter_round(r$cdf_beta_all, selected_round)
-      r$cdf_beta_w_all <- filter_round(r$cdf_beta_w_all, selected_round)
       
       r$cdf_ind_all    <- filter_round(r$cdf_ind_all, selected_round)
       
@@ -1154,7 +1094,6 @@ server <- function(input, output, session) {
         r$dens_mix_all   <- filter_questions(r$dens_mix_all, sel)
         r$dens_mix_w_all <- filter_questions(r$dens_mix_w_all, sel)
         r$dens_ind_all   <- filter_questions(r$dens_ind_all, sel)
-        r$beta_all       <- filter_questions(r$beta_all, sel)
       }
     }
     
@@ -1177,17 +1116,14 @@ server <- function(input, output, session) {
       dens_mix_q   <- filter_question(r$dens_mix_all, q)
       dens_mix_w_q <- filter_question(r$dens_mix_w_all, q)
       dens_ind_q   <- filter_question(r$dens_ind_all, q)
-      beta_q       <- filter_question(r$beta_all, q)
-      
+
       if (q_type == "probability") {
         plots[[length(plots) + 1]] <-
           build_probability_density_plot(
             df_mix = dens_mix_q,
             df_mix_w = dens_mix_w_q,
             df_ind = dens_ind_q,
-            df_beta = beta_q,
             show_individual = isTRUE(input$show_individual),
-            show_beta = isTRUE(input$show_beta),
             show_AC_mix = isTRUE(input$show_AC_mix),
             export = export)
         
@@ -1232,7 +1168,7 @@ server <- function(input, output, session) {
   })
   
   # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ # 
-  # Plots: Histogram + Beta fit (faceted by full label)
+  # Plots: Histogram 
   # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ # 
   build_hist_panel_plot <- function(export=FALSE) {
     r <- plot_results()
@@ -1246,7 +1182,6 @@ server <- function(input, output, session) {
         r$dens_mix_all   <- filter_questions(r$dens_mix_all, sel)
         r$dens_mix_w_all <- filter_questions(r$dens_mix_w_all, sel)
         r$dens_ind_all   <- filter_questions(r$dens_ind_all, sel)
-        r$beta_all       <- filter_questions(r$beta_all, sel)
       }
     }
     questions <- unique(as.character(r$summaries$Question))
@@ -1269,7 +1204,6 @@ server <- function(input, output, session) {
       dens_mix_q   <- filter_question(r$dens_mix_all, q)
       dens_mix_w_q <- filter_question(r$dens_mix_w_all, q)
       dens_ind_q   <- filter_question(r$dens_ind_all, q)
-      beta_q       <- filter_question(r$beta_all, q)
       samples_q    <- filter_question(r$samples_all, q)
       
       if (q_type == "probability") {
@@ -1278,9 +1212,7 @@ server <- function(input, output, session) {
             samples = samples_q,
             dens_mix = dens_mix_q,
             dens_mix_w = dens_mix_w_q,
-            df_beta = beta_q,
             show_AC_mix = isTRUE(input$show_AC_mix),
-            show_beta = isTRUE(input$show_beta),
             export = export )
         
       } else if (q_type == "numeric") {
@@ -1302,8 +1234,7 @@ server <- function(input, output, session) {
       return(ggplot() + annotate("text", x = 1, y = 1,
                                  label = paste(
                                    "No distribution-based visualizations are available",
-                                   "for the selected question type."),
-                                 size = 6) + theme_void())
+                                   "for the selected question type."), size = 6) + theme_void())
     }
     patchwork::wrap_plots(plots, ncol = length(plots)) 
   }
@@ -1328,8 +1259,6 @@ server <- function(input, output, session) {
         r$cdf_mix_all   <- filter_questions(r$cdf_mix_all, sel)
         r$cdf_mix_w_all <- filter_questions(r$cdf_mix_w_all, sel)
         r$cdf_ind_all   <- filter_questions(r$cdf_ind_all, sel)
-        r$cdf_beta_all  <- filter_questions(r$cdf_beta_all, sel)
-        
       }
     }
     
@@ -1337,12 +1266,8 @@ server <- function(input, output, session) {
     
     for (q in questions) {
       
-      if (
-        nrow(
-          r$summaries %>%
-          filter(as.character(Question) == q)
-        ) == 0
-      ) {
+      if (nrow(r$summaries %>%
+          filter(as.character(Question) == q)) == 0) {
         next
       }
       
@@ -1359,8 +1284,7 @@ server <- function(input, output, session) {
       cdf_mix_q   <- filter_question(r$cdf_mix_all, q)
       cdf_mix_w_q <- filter_question(r$cdf_mix_w_all, q)
       cdf_ind_q   <- filter_question(r$cdf_ind_all, q)
-      cdf_beta_q  <- filter_question(r$cdf_beta_all, q)
-      
+
       if (q_type == "probability") {
         
         plots[[length(plots) + 1]] <-
@@ -1368,9 +1292,7 @@ server <- function(input, output, session) {
             df_mix = cdf_mix_q,
             df_mix_w = cdf_mix_w_q,
             df_ind = cdf_ind_q,
-            df_beta = cdf_beta_q,
             show_individual = isTRUE(input$show_individual),
-            show_beta = isTRUE(input$show_beta),
             show_AC_mix = isTRUE(input$show_AC_mix),
             export = export)
         
@@ -1512,7 +1434,7 @@ server <- function(input, output, session) {
         # Mean Assessment confidence
         column(4, div(style = card_style,
                       div(style = value_style(delta_colour(conf_delta)),
-                          paste0(sprintf("%+.0f", conf_delta), "%")),
+                          paste0(sprintf("%+.1f", conf_delta), " points")),
                       div(style = label_style, "Δ Assessment confidence"))),
         
         # Equal-weight means across rounds
@@ -1550,7 +1472,7 @@ server <- function(input, output, session) {
                column(3,
                       div(style = card_style,
                           div(style = value_style("#245674"),
-                              paste0(round(s$Mean_AC), "%")),
+                              paste0(round(s$Mean_AC, 1), "/10")),
                           div(style = label_style, "Average assessment confidence"))),
                column(3, 
                       div(style = card_style,

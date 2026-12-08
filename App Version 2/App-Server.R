@@ -41,13 +41,11 @@ server <- function(input, output, session) {
       "expert_elicitation_response_template.csv"
     },
     content = function(file) {
-      template <- data.frame(
-        Question = c(1, 1, 1, 1),
+      template <- data.frame(Question = c(1, 1, 1, 1),
         Question_Text = rep(
           "Assuming current environmental and management conditions continue, what is the probability that the target population will increase by at least 20% relative to its 2025 abundance within the next 10 years across the assessment area?",
           4),
-        Round = c(1, 1, 2, 2),
-        Participant = c("P1", "P2", "P1", "P2"),
+        Round = c(1, 1, 2, 2), Participant = c("P1", "P2", "P1", "P2"),
         Lowest_Plausible_Pr = c(0.20, 0.30, 0.25, 0.35),
         Best_Guess_Pr = c(0.40, 0.50, 0.50, 0.55),
         Highest_Plausible_Pr = c(0.60, 0.75, 0.70, 0.75),
@@ -107,9 +105,7 @@ server <- function(input, output, session) {
                    paste(n_exp, "experts"))
           },
         tags$div(style = "font-size: 12px; color: #666666; margin-top: 3px;",
-                 paste("Updated",format(last_refresh(), "%I:%M:%S %p"))
-        )
-      )
+                 paste("Updated",format(last_refresh(), "%I:%M:%S %p"))))
     }
   })
   

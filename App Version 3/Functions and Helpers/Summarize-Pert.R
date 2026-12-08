@@ -21,19 +21,12 @@ summarize_question_pert <- function(df,
   
   # Standardize columns (string-safe)
   df2 <- df %>%
-    transmute(
-      id = .data[[id_col]],
-      a  = .data[[lpp_col]],
-      m  = .data[[bgp_col]],
-      b  = .data[[hpp_col]]
-    ) %>%
-    mutate(
-      a = pmin(a, b),
-      b = pmax(a, b),
-      m = pmin(pmax(m, a + 1e-8), b - 1e-8),
-      alpha = 1 + lambda * (m - a) / (b - a),
-      beta  = 1 + lambda * (b - m) / (b - a)
-    )
+    transmute(id = .data[[id_col]], a  = .data[[lpp_col]],
+              m  = .data[[bgp_col]], b  = .data[[hpp_col]]) %>%
+    mutate(a = pmin(a, b), b = pmax(a, b),
+           m = pmin(pmax(m, a + 1e-8), b - 1e-8),
+           alpha = 1 + lambda * (m - a) / (b - a),
+           beta  = 1 + lambda * (b - m) / (b - a))
   
   if (is.null(grid)) {
     if (question_type == "probability") {
@@ -50,7 +43,7 @@ summarize_question_pert <- function(df,
     raw_AC <- suppressWarnings(as.numeric(df[[AC_col]]))
     # Values have already been validated by the application,
     # but retain bounds defensively.
-    raw_AC <- pmax(pmin(raw_AC, 100), 0)
+    raw_AC <- pmax(pmin(raw_AC, 10), 0)
     df2$AC <- raw_AC
   } else {
     # No Assessment Confidence data were supplied
@@ -93,34 +86,16 @@ summarize_question_pert <- function(df,
   
   samples_eq <- df2$a[idx_eq] +
     (df2$b[idx_eq] - df2$a[idx_eq]) *
-    rbeta(
-      Nsim,
-      df2$alpha[idx_eq],
-      df2$beta[idx_eq]
-    )
+    rbeta(Nsim, df2$alpha[idx_eq],  df2$beta[idx_eq])
   
   # Assessment Confidence-weighted mixture
   if (AC_available) {
-    
     ac_idx <- which(AC_observed)
-    
-    idx_w <- sample(
-      ac_idx,
-      Nsim,
-      replace = TRUE,
-      prob = w[ac_idx]
-    )
-    
-    samples_w <- df2$a[idx_w] +
-      (df2$b[idx_w] - df2$a[idx_w]) *
-      rbeta(
-        Nsim,
-        df2$alpha[idx_w],
-        df2$beta[idx_w]
-      )
+    idx_w <- sample(ac_idx, Nsim, replace = TRUE, prob = w[ac_idx])
+    samples_w <- df2$a[idx_w] + (df2$b[idx_w] - df2$a[idx_w]) *
+      rbeta(Nsim, df2$alpha[idx_w], df2$beta[idx_w])
     
   } else {
-    
     samples_w <- rep(NA_real_, Nsim)
   }
   
@@ -132,21 +107,13 @@ summarize_question_pert <- function(df,
   dens_individual <- df2 %>%
     select(id, a, b, alpha, beta, AC) %>%
     crossing(p = grid) %>%
-    mutate(
-      density = if_else(
-        p >= a & p <= b,
-        dbeta((p - a) / (b - a), alpha, beta) / (b - a),
-        0
-      )
-    )
+    mutate(density = if_else(p >= a & p <= b,
+        dbeta((p - a) / (b - a), alpha, beta) / (b - a), 0))
   
   # Equal-weight Linear Opinion Pool
   dens_mixture <- dens_individual %>%
     group_by(p) %>%
-    summarise(
-      density = mean(density),
-      .groups = "drop"
-    )
+    summarise(density = mean(density), .groups = "drop")
   
   # AC-weighted Linear Opinion Pool
   if (AC_available) {
@@ -307,32 +274,19 @@ summarize_question_pert <- function(df,
     Hard_Union_HPP = max(df2$b),
     N_Participants = nrow(df2),
     Lambda = lambda,
-    Nsim = Nsim
-  )
+    Nsim = Nsim)
   
   # Cumulative density functions
   cdf_individual <- df2 %>%
     select(id, a, b, alpha, beta, AC) %>%
     crossing(p = grid) %>%
-    mutate(
-      cdf = case_when(
-        p <= a ~ 0,
-        p >= b ~ 1,
-        TRUE ~ pbeta(
-          (p - a) / (b - a),
-          alpha,
-          beta
-        )
-      )
-    )
+    mutate(cdf = case_when(p <= a ~ 0, p >= b ~ 1, 
+                           TRUE ~ pbeta((p - a) / (b - a), alpha, beta)))
   
   # Equal-weight CDF mixture
   cdf_mixture <- cdf_individual %>%
     group_by(p) %>%
-    summarise(
-      cdf = mean(cdf),
-      .groups = "drop"
-    )
+    summarise(cdf = mean(cdf),.groups = "drop")
   
   # AC-weighted CDF mixture
   if (AC_available) {
@@ -346,72 +300,33 @@ summarize_question_pert <- function(df,
   
   # Empirical equal-weight CDF
   ec <- ecdf(samples_eq)
-  
-  cdf_emp <- data.frame(
-    p = grid,
-    cdf = ec(grid)
-  )
+  cdf_emp <- data.frame(p = grid, cdf = ec(grid))
   
   # Empirical AC-weighted CDF
   if (AC_available) {
-    
     ec_w <- ecdf(samples_w)
-    
-    cdf_emp_w <- data.frame(
-      p = grid,
-      cdf = ec_w(grid)
-    )
-    
+    cdf_emp_w <- data.frame(p = grid,  cdf = ec_w(grid))
   } else {
-    
-    cdf_emp_w <- data.frame(
-      p = grid,
-      cdf = NA_real_
-    )
+    cdf_emp_w <- data.frame(p = grid, cdf = NA_real_)
   }
   
   # CDF of fitted Beta distributions
   if (is_probability) {
-    
     cdf_beta_fit <- data.frame(
-      p = grid_beta,
-      cdf = pbeta(
-        grid_beta,
-        alpha_star,
-        beta_star
-      )
-    )
+      p = grid_beta, cdf = pbeta(grid_beta, alpha_star, beta_star))
     
     if (AC_available) {
-      
-      cdf_beta_fit_w <- data.frame(
-        p = grid_beta,
-        cdf = pbeta(
-          grid_beta,
-          alpha_star_w,
-          beta_star_w
-        )
-      )
+      cdf_beta_fit_w <- data.frame(p = grid_beta, 
+                                   cdf = pbeta(grid_beta, alpha_star_w, beta_star_w))
       
     } else {
-      
-      cdf_beta_fit_w <- data.frame(
-        p = grid_beta,
-        cdf = NA_real_
-      )
+      cdf_beta_fit_w <- data.frame(p = grid_beta, cdf = NA_real_)
     }
     
   } else {
     
-    cdf_beta_fit <- data.frame(
-      p = grid,
-      cdf = NA_real_
-    )
-    
-    cdf_beta_fit_w <- data.frame(
-      p = grid,
-      cdf = NA_real_
-    )
+    cdf_beta_fit <- data.frame(p = grid, cdf = NA_real_)
+    cdf_beta_fit_w <- data.frame(p = grid, cdf = NA_real_)
   }
   
   # Facet-ready helper
@@ -444,8 +359,7 @@ summarize_question_pert <- function(df,
       empirical   = cdf_emp,
       empirical_w = cdf_emp_w,
       beta_fit    = cdf_beta_fit,
-      beta_fit_w  = cdf_beta_fit_w
-    ),
+      beta_fit_w  = cdf_beta_fit_w),
     
     facet = list(
       mixture        = add_q(dens_mixture),
@@ -459,19 +373,10 @@ summarize_question_pert <- function(df,
       cdf_emp_w      = add_q(cdf_emp_w),
       cdf_beta       = add_q(cdf_beta_fit),
       cdf_beta_w     = add_q(cdf_beta_fit_w),
-      cdf_individual = add_q(cdf_individual)
-    ),
+      cdf_individual = add_q(cdf_individual)),
     
-    beta_fit_params = list(
-      alpha = alpha_star,
-      beta  = beta_star
-    ),
-    
-    beta_fit_params_w = list(
-      alpha = alpha_star_w,
-      beta  = beta_star_w
-    ),
-    
+    beta_fit_params = list(alpha = alpha_star, beta  = beta_star),
+    beta_fit_params_w = list(alpha = alpha_star_w, beta  = beta_star_w),
     AC_available = AC_available,
     N_AC = N_AC,
     AC_unavailable_reason = AC_unavailable_reason
@@ -534,27 +439,18 @@ summarize_question_yesno <- function(df, id_col, response_col, AC_col = NULL,
 ###############################################################################
 # Ranking
 ###############################################################################
-summarize_question_ranking <- function(
-    df,
-    id_col,
-    option_col,
-    rank_col,
-    AC_col = NULL,
-    question_label = NULL,
-    question_type = "ranking"
-) {
+summarize_question_ranking <- function(df, id_col, option_col, rank_col,
+                                       AC_col = NULL, question_label = NULL,
+                                       question_type = "ranking") {
   
   df2 <- df %>%
-    transmute(
-      Participant = .data[[id_col]],
+    transmute(Participant = .data[[id_col]],
       Option = .data[[option_col]],
-      Rank = as.numeric(.data[[rank_col]])
-    )
+      Rank = as.numeric(.data[[rank_col]]))
   
   option_summary <- df2 %>%
     group_by(Option) %>%
-    summarise(
-      Mean_Rank = mean(Rank, na.rm = TRUE),
+    summarise(Mean_Rank = mean(Rank, na.rm = TRUE),
       Median_Rank = median(Rank, na.rm = TRUE),
       Rank_SD = sd(Rank, na.rm = TRUE),
       First_Place_Votes = sum(Rank == 1, na.rm = TRUE),
@@ -563,14 +459,9 @@ summarize_question_ranking <- function(
     ) %>%
     arrange(Mean_Rank)
   
-  summary_tbl <- tibble(
-    Question = question_label,
-    Question_Type = question_type,
-    N_Participants = n_distinct(df2$Participant)
-  )
+  summary_tbl <- tibble(Question = question_label,
+                        Question_Type = question_type,
+                        N_Participants = n_distinct(df2$Participant))
   
-  list(
-    summary = summary_tbl,
-    option_summary = option_summary
-  )
+  list(summary = summary_tbl, option_summary = option_summary)
 }

@@ -11,11 +11,7 @@ split_questions <- function(df, question_col) {
 # build individuals plots
 ################################################################################
 ################################################################################
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
 #             Probability
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
 
 build_probability_individuals_plot <- function(df,
                                                id_col,
@@ -33,8 +29,7 @@ build_probability_individuals_plot <- function(df,
           paste0("Question ", .data[[question_col]])
         })
   
-  n_rounds <- if (!is.null(round_col) &&
-                  round_col != "<none>") {
+  n_rounds <- if (!is.null(round_col) && round_col != "<none>") {
     length(unique(df[[round_col]]))
   } else {
     1
@@ -85,9 +80,7 @@ build_probability_individuals_plot <- function(df,
 }
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
 #                 numeric
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
 
 build_numeric_individuals_plot <- function(df, 
@@ -158,62 +151,35 @@ build_numeric_individuals_plot <- function(df,
 ################################################################################
 ################################################################################
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
 # probability
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
 
 build_probability_density_plot <- function(df_mix,
                                            df_mix_w = NULL,
                                            df_ind = NULL,
-                                           df_beta = NULL,
                                            show_individual = TRUE,
-                                           show_beta = TRUE,
                                            show_AC_mix = TRUE,
                                            export=FALSE) {
   
   p <- ggplot() + 
 
     geom_line(data = df_mix, aes(x = p, y = density,
-                                 colour = "Equal-weight mixture",
-                                 linetype = "Equal-weight mixture"), linewidth = 0.8) +
+                                 colour = "Equal-weight mixture"), linewidth = 0.8) +
     scale_x_continuous(limits = c(0,1), breaks = seq(0,1,0.2)) +
     labs(x = "Probability", y = "Density") +
-    scale_colour_manual(
-      name = NULL,
-      breaks = c("Equal-weight mixture", "AC-weighted mixture", "Beta approximation"),
-      values = c("Equal-weight mixture" = "black",
-                 "AC-weighted mixture" = "#D55E00",
-                 "Beta approximation" = "#0072B2")) +
-    scale_linetype_manual(name = NULL,
-                          breaks = c("Equal-weight mixture",
-                                     "AC-weighted mixture",
-                                     "Beta approximation"),
-                          values = c("Equal-weight mixture" = "solid",
-                                     "AC-weighted mixture" = "solid",
-                                     "Beta approximation" = "dashed"))+
+    scale_colour_manual(name = NULL,
+      breaks = c("Equal-weight mixture", "AC-weighted mixture"),
+      values = c("Equal-weight mixture" = "black", "AC-weighted mixture" = "#D55E00")) +
     theme(axis.text.y = element_blank(), axis.ticks.y = element_blank())
   
-  if (show_individual &&
-      !is.null(df_ind)) {
+  if (show_individual && !is.null(df_ind)) {
     p <- p + geom_line(data = df_ind, aes(x = p, y = density, group = interaction(id, Question_Round)),
                        alpha = 0.4,colour = "grey60",  linewidth = 0.4)
   }
   
-  if (show_beta &&
-      !is.null(df_beta)) {
-    p <- p + geom_line(data = df_beta, aes(x = p, y = density,
-                                           colour = "Beta approximation",
-                                           linetype = "Beta approximation"),
-                       linewidth = 0.8)
-  }
-  
-  if (show_AC_mix &&
-      !is.null(df_mix_w)) {
+  if (show_AC_mix && !is.null(df_mix_w)) {
     p <- p + geom_line( data = df_mix_w, aes(x = p, y = density,
-                                             colour = "AC-weighted mixture",
-                                             linetype = "AC-weighted mixture"),
-        linewidth = 0.8)
+                                             colour = "AC-weighted mixture"), linewidth = 0.8)
   }
   
   if ("Question_Round" %in% names(df_mix)) {
@@ -247,8 +213,7 @@ build_numeric_density_plot <- function(df_mix,
     theme(axis.text.y = element_blank(), axis.ticks.y = element_blank()) +
     labs(x = "Estimate", y = "Density")
   
-  if (show_individual &&
-      !is.null(df_ind)) {
+  if (show_individual && !is.null(df_ind)) {
     p <- p + geom_line(data = df_ind, aes(x = p,y = density, group = interaction(id, Question_Round)),
                        alpha = 0.4,colour = "grey60") 
   }
@@ -256,8 +221,7 @@ build_numeric_density_plot <- function(df_mix,
   p <- p + geom_line(data = df_mix, aes(x = p,y = density, colour = "Equal-weight mixture"),
       linewidth = 0.8) 
   
-  if (show_AC_mix &&
-      !is.null(df_mix_w)) {
+  if (show_AC_mix && !is.null(df_mix_w)) {
     p <- p + geom_line(data = df_mix_w, aes(x = p, y = density, colour = "AC-weighted mixture"), linewidth = 0.8) 
   }
 
@@ -285,7 +249,6 @@ build_numeric_density_plot <- function(df_mix,
 build_probability_hist_plot <- function(samples,
                                         dens_mix,
                                         dens_mix_w = NULL,
-                                        df_beta = NULL,
                                         show_AC_mix = TRUE,
                                         show_beta = TRUE,
                                         export=FALSE) {
@@ -299,36 +262,19 @@ build_probability_hist_plot <- function(samples,
                                                      y = after_stat(density)),
                                  bins = 50, fill = "grey85", colour = "white") +
     geom_line(data = dens_mix, aes(x = p, y = density,
-                                   colour = "Equal-weight mixture",
-                                   linetype = "Equal-weight mixture"),linewidth = 0.8) +
+                                   colour = "Equal-weight mixture"),linewidth = 0.8) +
     coord_cartesian(xlim = c(0, 1))+
     labs(x = "Probability", y = "Density") +
     scale_colour_manual(name = NULL,breaks = c("Equal-weight mixture",
-                                               "AC-weighted mixture",
-                                               "Beta approximation"),
+                                               "AC-weighted mixture"),
                         values = c("Equal-weight mixture" = "black",
-                                   "AC-weighted mixture" = "#D55E00",
-                                   "Beta approximation" = "#0072B2")) +
-    scale_linetype_manual(name = NULL,breaks = c("Equal-weight mixture",
-                                                 "AC-weighted mixture",
-                                                 "Beta approximation"),
-                          values = c("Equal-weight mixture" = "solid",
-                                     "AC-weighted mixture" = "solid",
-                                     "Beta approximation" = "dashed")) +
+                                   "AC-weighted mixture" = "#D55E00")) +
     theme(axis.text.y = element_blank(), axis.ticks.y = element_blank() )
   
   if (show_AC_mix &&
       !is.null(dens_mix_w)) {
     p <- p +geom_line(data = dens_mix_w, aes(x = p, y = density,
-                                             colour = "AC-weighted mixture",
-                                             linetype = "AC-weighted mixture"),linewidth = 0.8)
-  }
-  
-  if (show_beta &&
-      !is.null(df_beta)) {
-    p <- p + geom_line(data = df_beta, aes(x = p, y = density,
-                                           colour = "Beta approximation",
-                                           linetype = "Beta approximation"), linewidth = 0.8)
+                                             colour = "AC-weighted mixture"),linewidth = 0.8)
   }
   
   if ("Question_Round" %in% names(samples)) {
@@ -393,56 +339,34 @@ build_numeric_hist_plot <- function(samples,
 build_probability_cdf_plot <- function(df_mix,
                                        df_mix_w = NULL,
                                        df_ind = NULL,
-                                       df_beta = NULL,
                                        show_individual = TRUE,
-                                       show_beta = TRUE,
                                        show_AC_mix = TRUE,
                                        export=FALSE) {
   
   p <- ggplot() + geom_line(data = df_mix, aes(x = p, y = cdf,
-                                               colour = "Equal-weight mixture",
-                                               linetype = "Equal-weight mixture"),
+                                               colour = "Equal-weight mixture"),
                             linewidth = 0.8) +
     scale_x_continuous(limits = c(0,1), breaks = seq(0,1,0.2)) +
     labs(x = "Probability", y = "Cumulative probability") +
     scale_colour_manual(name = NULL, breaks = c("Equal-weight mixture",
-                                                "AC-weighted mixture",
-                                                "Beta approximation"),
+                                                "AC-weighted mixture"),
                         values = c("Equal-weight mixture" = "black",
-                                   "AC-weighted mixture" = "#D55E00",
-                                   "Beta approximation" = "#0072B2")) +
-    scale_linetype_manual(name = NULL, breaks = c( "Equal-weight mixture",
-                                                   "AC-weighted mixture",
-                                                   "Beta approximation"),
-                          values = c("Equal-weight mixture" = "solid",
-                                     "AC-weighted mixture" = "solid",
-                                     "Beta approximation" = "dashed"))
+                                   "AC-weighted mixture" = "#D55E00"))
   
-  if (show_individual &&
-      !is.null(df_ind)) {
+  if (show_individual && !is.null(df_ind)) {
     p <- p + geom_line(data = df_ind, aes(x = p, y = cdf, group = interaction(id, Question_Round)),
                        alpha = 0.4, colour = "grey60")
   }
   
-  if (show_AC_mix &&
-      !is.null(df_mix_w)) {
+  if (show_AC_mix && !is.null(df_mix_w)) {
     p <- p + geom_line(data = df_mix_w, aes(x = p, y = cdf,
-                                            colour = "AC-weighted mixture",
-                                            linetype = "AC-weighted mixture"),
-                       linewidth = 0.8)
-  }
-  
-  if (show_beta &&
-      !is.null(df_beta)) {
-    p <- p + geom_line(data = df_beta, aes(x = p, y = cdf,
-                                           colour = "Beta approximation",
-                                           linetype = "Beta approximation"),
-                       linewidth = 0.8)
+                                            colour = "AC-weighted mixture"), linewidth = 0.8)
   }
   
   if ("Question_Round" %in% names(df_mix)) {
     p <- p + facet_wrap(~ Question_Round, ncol = 1,  scales = "fixed")
   }
+  
   if (export) {
     p <- p + theme_export_cdf
   }
@@ -466,16 +390,14 @@ build_numeric_cdf_plot <- function(df_mix,
                                                  "AC-weighted mixture" = "#D55E00")) +
     labs(x = "Estimate", y = "Cumulative probability") 
   
-  if (show_individual &&
-      !is.null(df_ind)) {
+  if (show_individual && !is.null(df_ind)) {
     p <- p + geom_line(data = df_ind, aes(x = p,  y = cdf, group = interaction(id, Question_Round)),
                        alpha = 0.4,  colour = "grey60")}
   
   p <- p + geom_line(data = df_mix, aes(x = p, y = cdf,
                                         colour = "Equal-weight mixture"), linewidth = 0.8)
   
-  if (show_AC_mix &&
-      !is.null(df_mix_w)) {
+  if (show_AC_mix && !is.null(df_mix_w)) {
     p <- p + geom_line(data = df_mix_w, aes(x = p, y = cdf,
                                             colour = "AC-weighted mixture"),
                        linewidth = 0.8)

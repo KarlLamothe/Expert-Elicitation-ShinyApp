@@ -42,47 +42,35 @@ best_question_col <- function(df) {
 # Validate expert elicitation input data
 #############################################################################
 
-validate_elicitation_data <- function(df,
-                                      id_col,
-                                      question_col,
-                                      lpp_col,
-                                      bgp_col,
-                                      hpp_col,
-                                      response_col = NULL,
-                                      option_col = NULL,
-                                      rank_col = NULL,
-                                      AC_col = NULL,
-                                      round_col = NULL) {
+validate_elicitation_data <- function(df, id_col, question_col, lpp_col, bgp_col,
+                                      hpp_col, response_col = NULL,
+                                      option_col = NULL, rank_col = NULL,
+                                      AC_col = NULL, round_col = NULL) {
   problems <- character(0)
   # -------------------------------------------------------------------------
   # Extract and standardize mapped columns
   # -------------------------------------------------------------------------
   check_df <- data.frame(
-    
     Question = df[[question_col]],
-    
     Question_Type = if ("Question_Type" %in% names(df)) {
       df$Question_Type
     } else {
       "probability"
     },
     
-    Option = if (!is.null(option_col) &&
-                 option_col %in% names(df)) {
+    Option = if (!is.null(option_col) && option_col %in% names(df)) {
       as.character(df[[option_col]])
     } else {
       NA_character_
     },
     
-    Rank = if (!is.null(rank_col) &&
-               rank_col %in% names(df)) {
+    Rank = if (!is.null(rank_col) && rank_col %in% names(df)) {
       suppressWarnings(as.numeric(df[[rank_col]]))
     } else {
       NA_real_
     },
     
-    Response = if (!is.null(response_col) &&
-                   !identical(response_col, "<none>") &&
+    Response = if (!is.null(response_col) && !identical(response_col, "<none>") &&
                    response_col %in% names(df)) {df[[response_col]]
       } else {
       NA_character_
@@ -195,7 +183,7 @@ validate_elicitation_data <- function(df,
     
     if (is.na(check_df$LPP_raw[i]) ||
         trimws(as.character(check_df$LPP_raw[i])) == "") {
-      problems <- c(problems, paste0( label,": Lowest plausible probability is missing."))
+      problems <- c(problems, paste0(label,": Lowest plausible probability is missing."))
     }
     
     if (is.na(check_df$BGP_raw[i]) ||
@@ -205,7 +193,7 @@ validate_elicitation_data <- function(df,
     
     if (is.na(check_df$HPP_raw[i]) ||
         trimws(as.character(check_df$HPP_raw[i])) == "") {
-      problems <- c(problems, paste0( label, ": Highest plausible probability is missing."))
+      problems <- c(problems, paste0(label, ": Highest plausible probability is missing."))
     }
     
     # -----------------------------------------------------------------------
@@ -215,19 +203,19 @@ validate_elicitation_data <- function(df,
     if (!is.na(check_df$LPP_raw[i]) &&
         trimws(as.character(check_df$LPP_raw[i])) != "" &&
         is.na(check_df$LPP[i])) {
-      problems <- c(problems, paste0( label, ": Lowest plausible probability must be numeric."))
+      problems <- c(problems, paste0(label, ": Lowest plausible probability must be numeric."))
     }
     
     if (!is.na(check_df$BGP_raw[i]) &&
         trimws(as.character(check_df$BGP_raw[i])) != "" &&
         is.na(check_df$BGP[i])) {
-      problems <- c(problems, paste0( label,": Best-guess probability must be numeric."))
+      problems <- c(problems, paste0(label,": Best-guess probability must be numeric."))
     }
     
     if (!is.na(check_df$HPP_raw[i]) &&
         trimws(as.character(check_df$HPP_raw[i])) != "" &&
         is.na(check_df$HPP[i])) {
-      problems <- c(problems, paste0( label, ": Highest plausible probability must be numeric." ))
+      problems <- c(problems, paste0(label, ": Highest plausible probability must be numeric." ))
     }
     
     # Continue probability checks only if all three are numeric
@@ -261,28 +249,24 @@ validate_elicitation_data <- function(df,
         
         # BGP must fall within 0–1
         if (bgp < 0 || bgp > 1) {
-          problems <- c(problems,
-                        paste0(label,
+          problems <- c(problems, paste0(label,
                                ": Best-guess probability must be between 0 and 1."))
         }
       }
       
       if (question_type == "numeric") {
         if (lpp < 0) {
-          problems <- c(problems,
-                        paste0(label,
+          problems <- c(problems, paste0(label,
                                ": Lowest plausible value must be greater than or equal to 0."))
         }
         
         if (bgp < 0) {
-          problems <- c(problems,
-                        paste0(label,
+          problems <- c(problems, paste0(label,
                                ": Best-guess value must be greater than or equal to 0."))
         }
         
         if (hpp < 0) {
-          problems <- c(problems,
-                        paste0(label,
+          problems <- c(problems, paste0(label,
                                ": Highest plausible value must be greater than or equal to 0."))
         }
       }
@@ -320,24 +304,10 @@ validate_elicitation_data <- function(df,
           trimws(as.character(AC_raw)) != "") {
         
         if (is.na(AC)) {
-          
-          problems <- c(
-            problems,
-            paste0(
-              label,
-              ": Assessment confidence must be numeric or left blank."
-            )
-          )
+          problems <- c(problems, paste0(label, ": Assessment confidence must be numeric or left blank."))
           
         } else if (AC < 0 || AC > 100) {
-          
-          problems <- c(
-            problems,
-            paste0(
-              label,
-              ": Assessment confidence must be between 0 and 100."
-            )
-          )
+          problems <- c(problems, paste0(label, ": Assessment confidence must be between 0 and 10."))
         }
       }
     }
@@ -348,32 +318,16 @@ validate_elicitation_data <- function(df,
   # -------------------------------------------------------------------------
   
   duplicate_rows <- tolower(as.character(check_df$Question_Type)) != "ranking"
-  
-  duplicate_key <- paste(
-    check_df$Question,
-    check_df$Round,
-    check_df$Participant,
-    sep = " | "
-  )
-  
+  duplicate_key <- paste(check_df$Question, check_df$Round, check_df$Participant, sep = " | ")
   duplicated_responses <- duplicate_rows &
     (duplicated(duplicate_key) | duplicated(duplicate_key, fromLast = TRUE))
   
   if (any(duplicated_responses)) {
-    
     duplicate_values <- unique(duplicate_key[duplicated_responses])
-    
     for (dup in duplicate_values) {
-      
-      problems <- c(
-        problems,
-        paste0(
-          "Duplicate response detected for ",
-          dup,
+      problems <- c(problems, paste0("Duplicate response detected for ", dup,
           ". Each participant should have only one response ",
-          "per question and elicitation round."
-        )
-      )
+          "per question and elicitation round."))
     }
   }
   # -------------------------------------------------------------------------
@@ -398,11 +352,8 @@ validate_elicitation_data <- function(df,
     )
     
     if (any(bad_sequence)) {
-      
       bad_groups <- rank_sequences[bad_sequence, ]
-      
       for (j in seq_len(nrow(bad_groups))) {
-        
         problems <- c(problems, paste0(
           "Invalid ranking sequence for Question ", bad_groups$Question[j],
           ", Round ", bad_groups$Round[j], ", Participant ",
@@ -429,10 +380,7 @@ validate_elicitation_data <- function(df,
       filter(n > 1)
     
     if (nrow(dup_ranks) > 0) {
-      problems <- c(problems,
-        "A participant cannot assign the same rank more than once."
-      )
-      
+      problems <- c(problems, "A participant cannot assign the same rank more than once.")
     }
   }
     
@@ -473,4 +421,38 @@ extract_facet <- function(obj, facet_name, rnd) {
   }
   x %>%
     mutate(Round = rnd, .after = Question)
+}
+
+################################################################################
+################################################################################
+format_summary_columns <- function(df) {
+  
+  df %>%
+    rename(
+      "Equal-weight mean" = EqW_Mean,
+      "Equal-weight median" = EqW_Median,
+      "Equal-weight 5th percentile" = EqW_5th,
+      "Equal-weight 95th percentile" = EqW_95th,
+      
+      "Assessment confidence-weighted mean" = ACW_Mean,
+      "Assessment confidence-weighted median" = ACW_Median,
+      "Assessment confidence-weighted 5th percentile" = ACW_5th,
+      "Assessment confidence-weighted 95th percentile" = ACW_95th,
+      
+      "Average assessment confidence" = Mean_AC,
+      "Median assessment confidence" = Median_AC,
+      "Minimum assessment confidence" = Min_AC,
+      "Maximum assessment confidence" = Max_AC,
+      
+      "Effect of confidence weighting" = ACW_Effect,
+      
+      "Assessment confidence available" = AC_available,
+      "Assessment confidence responses" = N_AC,
+      "Assessment confidence response rate" = AC_Response_Rate,
+      
+      "Lowest plausible probability" = Hard_Union_LPP,
+      "Highest plausible probability" = Hard_Union_HPP,
+      
+      "Number of participants" = N_Participants
+    )
 }
