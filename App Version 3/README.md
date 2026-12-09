@@ -75,7 +75,8 @@ Version 3 supports:
 - round-to-round comparison;
 - diagnostic warnings;
 - plot export;
-- CSV export; and
+- CSV export;
+- PDF summary report;
 - ZIP export of complete analysis outputs.
 
 ---
@@ -94,6 +95,22 @@ source("Run-Application.R")
 ```
 
 The demonstration dataset can be selected within the application to explore the available functionality.
+
+PDF report export requires a LaTeX installation. The simplest option is TinyTeX:
+
+```r
+install.packages("tinytex")
+tinytex::install_tinytex()
+```
+
+On first use, some LaTeX packages may need to be installed:
+
+```r
+tinytex::tlmgr_install(c("tex-gyre", "tcolorbox", "pgf", "tikzfill", "titlesec",
+  "fancyhdr", "booktabs", "float", "xcolor", "colortbl", "caption", "oberdiek",
+  "threeparttable", "threeparttablex", "makecell", "environ", "trimspaces",
+  "pdflscape", "varwidth", "multirow", "wrapfig", "tabu"))
+```
 
 ---
 
@@ -596,9 +613,32 @@ Lower mean rank indicates higher priority.
 ```text
 App Version 3/
 │
-├── App-Server.R
-├── App-UI.R
-├── Run-Application.R
+├── App-Server.R              # Coordinates the server modules
+├── App-UI.R                  # Assembles the UI
+├── Run-Application.R         # Entry point
+│
+├── Server/
+│   ├── server-data.R         # Data input, mapping and validation
+│   ├── server-analysis.R     # Analysis pipeline and round filtering
+│   ├── server-plots.R        # Plot builders
+│   ├── server-reports.R      # Summary tab outputs
+│   └── server-downloads.R    # CSV, ZIP, plot and PDF downloads
+│
+├── UI/
+│   ├── ui-helpers.R
+│   ├── ui-sidebar.R
+│   ├── ui-tab-expert.R
+│   ├── ui-tab-pooled.R
+│   ├── ui-tab-cdf.R
+│   ├── ui-tab-summary.R
+│   └── ui-definitions.R
+│
+├── Reporting/
+│   ├── Report-v3.Rmd         # PDF report template
+│   └── Report-export.R       # Renders the PDF
+│
+├── www/
+│   └── styles.css
 │
 ├── Data/
 │   └── demo_data.R
