@@ -1195,13 +1195,13 @@ server <- function(input, output, session) {
   # SUMMARY TABLES AND REPORTING
   ################################################################################
   output$round_comparison_table <- renderTable({
-    req(results())
+    req(plot_results())
     # Round comparison only makes sense when viewing all rounds
     if (!is.null(input$round_filter) &&
         input$round_filter != "All") {
       return(NULL)
     }
-    summ <- results()$summaries
+    summ <- plot_results()$summaries
     # Only build comparison if Round exists
     if (!"Round" %in% names(summ)) {
       return(NULL)

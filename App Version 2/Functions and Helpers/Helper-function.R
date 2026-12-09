@@ -322,6 +322,7 @@ format_summary_columns <- function(df) {
       "Lowest plausible probability" = Hard_Union_LPP,
       "Highest plausible probability" = Hard_Union_HPP,
       
+      "Assessment confidence unavailable reason" = AC_unavailable_reason,
       "Number of participants" = N_Participants
     )
 }
