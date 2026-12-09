@@ -1,6 +1,7 @@
 # List of packages being used
 list.of.packages <- c('shiny', 'readr', 'dplyr', 'tidyr', 'purrr', 'ggplot2', 'scales',
-                      'googlesheets4',"bslib","rmarkdown",'kableExtra', 'patchwork')
+                      'googlesheets4',"bslib","rmarkdown",'kableExtra', 'patchwork',
+                      "shinyjs","shinycssloaders")
 
 # Identify packages in the list that are not on the computer
 new.packages <- list.of.packages[!(list.of.packages %in% installed.packages()[,"Package"])]
@@ -21,6 +22,8 @@ library(bslib)  # user interface
 library(rmarkdown)  # report
 library(kableExtra)  # report
 library(patchwork)  # plotting
+library(shinyjs) 
+library(shinycssloaders) 
 
 suppressPackageStartupMessages({
   library(shiny)
@@ -35,6 +38,8 @@ suppressPackageStartupMessages({
   library(rmarkdown)  
   library(kableExtra)
   library(patchwork)
+  library(shinyjs)
+  library(shinycssloaders)
   
 })
 

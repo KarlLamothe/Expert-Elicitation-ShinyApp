@@ -423,36 +423,123 @@ extract_facet <- function(obj, facet_name, rnd) {
     mutate(Round = rnd, .after = Question)
 }
 
-################################################################################
-################################################################################
-format_summary_columns <- function(df) {
-  
+# Applies fn(obj, rnd) to every Question x Round result and row-binds the output.
+bind_question_rounds <- function(res_list, fn) {
+  bind_rows(lapply(names(res_list), function(q) {
+    bind_rows(lapply(names(res_list[[q]]), function(rnd) {
+      fn(res_list[[q]][[rnd]], rnd, q)
+    }))
+  }))
+}
+
+# Shorthand for the facet tables.
+bind_facet <- function(res_list, facet_name) {
+  bind_question_rounds(res_list, function(obj, rnd, q) {
+    extract_facet(obj, facet_name, rnd)
+  })
+}
+
+# saving pngs
+save_png <- function(file, plot, dims) {
+  ggsave(filename = file, plot = plot,
+         width = dims$width, height = dims$height,
+         dpi = 600, units = "in", bg = "white", limitsize = FALSE)
+}
+
+add_question_text <- function(df, raw_df, question_col, text_col) {
+  if (is.null(text_col) || identical(text_col, "<none>")) return(df)
+  lookup <- raw_df %>%
+    group_by(Question = as.character(.data[[question_col]])) %>%
+    summarise(Question_Text = first(.data[[text_col]]), .groups = "drop")
   df %>%
-    rename(
-      "Equal-weight mean" = EqW_Mean,
-      "Equal-weight median" = EqW_Median,
-      "Equal-weight 5th percentile" = EqW_5th,
-      "Equal-weight 95th percentile" = EqW_95th,
-      
-      "Assessment confidence-weighted mean" = ACW_Mean,
-      "Assessment confidence-weighted median" = ACW_Median,
-      "Assessment confidence-weighted 5th percentile" = ACW_5th,
-      "Assessment confidence-weighted 95th percentile" = ACW_95th,
-      
-      "Average assessment confidence" = Mean_AC,
-      "Median assessment confidence" = Median_AC,
-      "Minimum assessment confidence" = Min_AC,
-      "Maximum assessment confidence" = Max_AC,
-      
-      "Effect of confidence weighting" = ACW_Effect,
-      
-      "Assessment confidence available" = AC_available,
-      "Assessment confidence responses" = N_AC,
-      "Assessment confidence response rate" = AC_Response_Rate,
-      "Assessment confidence unavailable reason" = AC_unavailable_reason,
-      "Lowest plausible probability" = Hard_Union_LPP,
-      "Highest plausible probability" = Hard_Union_HPP,
-      
-      "Number of participants" = N_Participants
-    )
+    mutate(Question = as.character(Question)) %>%
+    left_join(lookup, by = "Question") %>%
+    relocate(Question_Text, .after = Question)
+}
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+# Question Type Resolver
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+get_question_type <- function(question_id, metadata) {
+  idx <- match(question_id, metadata$Question)
+  if (is.na(idx)) {
+    return("probability")
+  }
+  metadata$Question_Type[idx]
+}
+
+################################################################################
+################################################################################
+# One lookup for every summary column label: "New label" = "old_name"
+summary_labels <- c(
+  "Question type"                                   = "Question_Type",
+  "Question text"                                   = "Question_Text",
+  "Number of participants"                          = "N_Participants",
+  
+  "Equal-weight mean"                               = "EqW_Mean",
+  "Equal-weight median"                             = "EqW_Median",
+  "Equal-weight 5th percentile"                     = "EqW_5th",
+  "Equal-weight 95th percentile"                    = "EqW_95th",
+  
+  "Confidence-weighted mean"                        = "ACW_Mean",
+  "Confidence-weighted median"                      = "ACW_Median",
+  "Confidence-weighted 5th percentile"              = "ACW_5th",
+  "Confidence-weighted 95th percentile"             = "ACW_95th",
+  "Effect of confidence weighting"                  = "ACW_Effect",
+  
+  "Average assessment confidence"                   = "Mean_AC",
+  "Median assessment confidence"                    = "Median_AC",
+  "Minimum assessment confidence"                   = "Min_AC",
+  "Maximum assessment confidence"                   = "Max_AC",
+  "Assessment confidence available"                 = "AC_available",
+  "Assessment confidence responses"                 = "N_AC",
+  "Assessment confidence response rate"             = "AC_Response_Rate",
+  "Assessment confidence unavailable reason"        = "AC_unavailable_reason",
+  
+  "Yes responses"                                   = "Yes_Count",
+  "No responses"                                    = "No_Count",
+  "Equal-weight Yes (proportion)"                   = "EqW_Yes",
+  "Equal-weight No (proportion)"                    = "EqW_No",
+  "Confidence-weighted Yes (proportion)"            = "ACW_Yes",
+  "Confidence-weighted No (proportion)"             = "ACW_No",
+  
+  "Lowest plausible estimate (any expert)"          = "Hard_Union_LPP",
+  "Highest plausible estimate (any expert)"         = "Hard_Union_HPP",
+  "PERT lambda"                                     = "Lambda",
+  "Simulations"                                     = "Nsim")
+
+ranking_labels <- c(
+  "Mean rank"         = "Mean_Rank",
+  "Median rank"       = "Median_Rank",
+  "Rank SD"           = "Rank_SD",
+  "First-place votes" = "First_Place_Votes",
+  "Last-place votes"  = "Last_Place_Votes")
+
+format_summary_columns <- function(df) df %>% rename(any_of(summary_labels))
+format_ranking_columns <- function(df) df %>% rename(any_of(ranking_labels))
+
+# Column groups used to split the wide Detailed Results table
+summary_groups <- list(
+  "Equal-weight pooled estimates"             = c("EqW_Mean", "EqW_Median", "EqW_5th", "EqW_95th"),
+  "Confidence-weighted pooled estimates"      = c("ACW_Mean", "ACW_Median", "ACW_5th", "ACW_95th", "ACW_Effect"),
+  "Assessment confidence"                     = c("Mean_AC", "Median_AC", "Min_AC", "Max_AC",
+                                                  "N_AC", "AC_Response_Rate", "AC_available",
+                                                  "AC_unavailable_reason"),
+  "Yes / No responses"                        = c("Yes_Count", "No_Count", "EqW_Yes", "EqW_No",
+                                                  "ACW_Yes", "ACW_No"),
+  "Elicitation settings"                      = c("Hard_Union_LPP", "Hard_Union_HPP", "Lambda", "Nsim"))
+
+split_summary_tables <- function(df,
+                                 id_cols = c("Question", "Round", "Question_Type", "N_Participants")) {
+  ids <- intersect(id_cols, names(df))
+  tbls <- lapply(summary_groups, function(cols) {
+    cols <- intersect(cols, names(df))
+    if (!length(cols)) return(NULL)
+    tbl <- df %>%
+      select(all_of(ids), all_of(cols)) %>%
+      filter(if_any(all_of(cols), ~ !is.na(.x)))
+    if (nrow(tbl) == 0) return(NULL)
+    format_summary_columns(tbl)
+  })
+  Filter(Negate(is.null), tbls)
 }

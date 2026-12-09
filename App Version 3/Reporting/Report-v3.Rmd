@@ -1,0 +1,152 @@
+---
+output:
+  pdf_document:
+    toc: false
+    latex_engine: pdflatex
+    number_sections: false
+geometry: margin=2.2cm
+fontsize: 10pt
+colorlinks: true
+linkcolor: NavyBlue
+header-includes:
+  - \usepackage[T1]{fontenc}
+  - \usepackage[scale=.95]{tgheros}
+  - \renewcommand*\familydefault{\sfdefault}
+  - \usepackage{booktabs}
+  - \usepackage{longtable}
+  - \usepackage{float}
+  - \usepackage[table]{xcolor}
+  - \definecolor{brand}{HTML}{1F5A7A}
+  - \definecolor{brandlight}{HTML}{E8F0F5}
+  - \usepackage{titlesec}
+  - \titleformat{\section}[block]{\Large\bfseries}{}{0pt}{}[{\color{brand}\titlerule[0.8pt]}]
+  - \titleformat{\subsection}{\large\bfseries}{}{0pt}{}
+  - \titlespacing*{\section}{0pt}{1.6em}{0.8em}
+  - \usepackage{fancyhdr}
+  - \pagestyle{fancy}
+  - \fancyhf{}
+  - \fancyhead[L]{\small\color{gray}Expert Elicitation Report}
+  - \fancyhead[R]{\small\color{gray}\thepage}
+  - \renewcommand{\headrulewidth}{0.4pt}
+  - \renewcommand{\arraystretch}{1.25}
+  - \usepackage{caption}
+  - '\captionsetup{font={small,it}, labelfont=bf, skip=6pt}'
+  - \usepackage[most]{tcolorbox}
+params:
+  report: NULL
+---
+
+```{r setup, include=FALSE}
+library(dplyr); library(tidyr); library(knitr); library(kableExtra); library(ggplot2)
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                      fig.align = "center", fig.pos = "H")
+rpt <- params$report
+sm  <- rpt$summaries
+n_type <- function(t) sum(sm$Question_Type == t, na.rm = TRUE)
+
+options(knitr.kable.NA = "—")
+
+pdf_table <- function(df, digits = 2, ...) {
+  kbl(df, format = "latex", booktabs = TRUE, longtable = TRUE,
+      digits = digits, linesep = "", format.args = list(big.mark = ","),
+      align = c("l", rep("r", ncol(df) - 1))) %>%
+    kable_styling(latex_options = c("striped", "repeat_header"),
+                  font_size = 8, stripe_color = "brandlight") %>%
+    row_spec(0, bold = TRUE, background = "gray!25") %>%
+    column_spec(1, width = "5cm")
+}
+
+rank_table <- function(df, digits = 2) {
+  names(df) <- gsub("_", " ", names(df))
+  kbl(df, format = "latex", booktabs = TRUE, digits = digits, linesep = "",
+      align = c("l", rep("r", ncol(df) - 1))) %>%
+    kable_styling(latex_options = c("striped", "scale_down", "hold_position"),
+                  font_size = 8, stripe_color = "gray!12") %>%
+    row_spec(0, bold = TRUE, background = "gray!25") %>%
+    column_spec(1, width = "4cm")
+}
+```
+
+```{=latex}
+\begin{tcolorbox}[colback=brandlight, colframe=brand, arc=3pt]
+{\Huge\bfseries Expert Elicitation\\[2pt] Summary Report}\\[6pt]
+{\large Structured expert judgement results}
+\end{tcolorbox}
+```
+
+```{r meta, results='asis'}
+cat(sprintf(
+"\\begin{tcolorbox}[colback=brandlight, colframe=brandlight, arc=3pt]
+\\textbf{Generated:} %s \\quad \\textbf{App version:} %s\\\\
+\\textbf{Questions:} %d \\quad \\textbf{Pooling:} linear opinion pool, PERT $\\lambda$ = %s, %s simulations
+\\end{tcolorbox}\n",
+  rpt$metadata$generated, rpt$metadata$version,
+  dplyr::n_distinct(sm$Question), rpt$metadata$lambda,
+  format(rpt$metadata$nsim, big.mark = ",")))
+```
+
+\tableofcontents
+\newpage
+
+# Overview
+
+```{r overview}
+sm %>%
+  count(`Question type` = Question_Type, name = "Question-rounds") %>%
+  pdf_table(digits = 0)
+```
+
+```{r probnum, results='asis', eval=any(sm$Question_Type %in% c("probability","numeric"))}
+cat("\n# Probability and Numeric Questions\n\n")
+for (qt in c("probability", "numeric")) {
+  d <- sm %>% filter(Question_Type == qt)
+  if (!nrow(d)) next
+  cat("\n## ", tools::toTitleCase(qt), "\n\n", sep = "")
+  d %>%
+    select(Question, any_of("Round"),
+           Experts = N_Participants,
+           `EqW mean` = EqW_Mean, `EqW median` = EqW_Median,
+           `EqW 5th` = EqW_5th, `EqW 95th` = EqW_95th,
+           `ACW mean` = ACW_Mean, `Mean AC` = Mean_AC) %>%
+    pdf_table(digits = if (qt == "probability") 3 else 1) %>%
+    cat()
+}
+```
+
+```{r yesno, results='asis', eval=n_type("yesno") > 0}
+cat("\n# Yes / No Questions\n\n")
+sm %>% filter(Question_Type == "yesno") %>%
+  transmute(Question, across(any_of("Round")),
+            Experts = N_Participants, Yes = Yes_Count, No = No_Count,
+            `EqW Yes %` = 100 * EqW_Yes, `ACW Yes %` = 100 * ACW_Yes) %>%
+  pdf_table(digits = 1) %>% cat()
+```
+
+```{r ranking, results='asis', eval=!is.null(rpt$ranking) && nrow(rpt$ranking) > 0}
+cat("\n# Ranking Questions\n\n")
+rpt$ranking %>% format_ranking_columns() %>% rank_table(digits = 2) %>% cat()
+```
+
+\newpage
+
+# Figures
+
+```{r density, fig.width=rpt$dims$width, fig.height=min(rpt$dims$height, 9), out.width="100%", fig.cap="Pooled and individual distributions."}
+rpt$plots$density
+```
+
+```{r cdf, fig.width=rpt$dims$width, fig.height=min(rpt$dims$height, 9), out.width="100%", fig.cap="Cumulative distributions."}
+rpt$plots$cdf
+```
+
+```{r experts, fig.width=rpt$dims$width, fig.height=min(rpt$dims$height, 9), out.width="100%", fig.cap="Individual expert estimates."}
+rpt$plots$experts
+```
+
+# Methods
+
+Each expert's lowest plausible, best guess and highest plausible values define a
+PERT-beta distribution. Distributions are combined with an equal-weight linear
+opinion pool (EqW) and, where assessment confidence (AC) is available, an
+AC-weighted pool (ACW). Yes/No questions report the proportion of "Yes" responses.
+Ranking questions report mean rank per option.
