@@ -324,21 +324,17 @@ server <- function(input, output, session) {
       NULL
     }
     
-    validation <- validate_elicitation_data(
-      df = df,
-      id_col = input$col_id,
-      question_col = q_col,
-      lpp_col = input$col_lpp,
-      bgp_col = input$col_bgp,
-      hpp_col = input$col_hpp,
-      AC_col = AC_col_val,
-      round_col = round_col_val)
+    validation <- validate_elicitation_data(df = df, id_col = input$col_id,
+                                            question_col = q_col,
+                                            lpp_col = input$col_lpp,
+                                            bgp_col = input$col_bgp,
+                                            hpp_col = input$col_hpp,
+                                            AC_col = AC_col_val,
+                                            round_col = round_col_val)
     
     if (!validation$valid) {
       
-      showModal(
-        modalDialog(
-          title = "Input Data Validation Failed",
+      showModal(modalDialog(title = "Input Data Validation Failed",
           tags$p("The analysis was not run because problems were detected in the input data."),
           tags$p("Please correct the following issue(s) and run the analysis again:"),
           tags$ul(lapply(
@@ -357,17 +353,14 @@ server <- function(input, output, session) {
       res_list <- lapply(qs, function(q) {
         df_q <- df %>%
           filter(.data[[q_col]] == q)
-        summarize_question_pert(
-          df_q,
-          id_col  = input$col_id,
-          lpp_col = input$col_lpp,
-          bgp_col = input$col_bgp,
-          hpp_col = input$col_hpp,
-          AC_col = AC_col_val,
-          lambda  = input$lambda,
-          Nsim    = input$Nsim,
-          seed    = NULL,
-          question_label = as.character(q))
+        summarize_question_pert(df_q, id_col  = input$col_id,
+                                lpp_col = input$col_lpp,
+                                bgp_col = input$col_bgp,
+                                hpp_col = input$col_hpp,
+                                AC_col = AC_col_val,
+                                lambda = input$lambda,
+                                Nsim = input$Nsim, seed = NULL,
+                                question_label = as.character(q))
       })
       names(res_list) <- as.character(qs)
       
@@ -383,17 +376,14 @@ server <- function(input, output, session) {
         round_results <- lapply(rounds_q, function(r) {
           df_qr <- df_q %>%
             filter(.data[[round_col_val]] == r)
-          summarize_question_pert(
-            df_qr,
-            id_col  = input$col_id,
-            lpp_col = input$col_lpp,
-            bgp_col = input$col_bgp,
-            hpp_col = input$col_hpp,
-            AC_col = AC_col_val,
-            lambda  = input$lambda,
-            Nsim    = input$Nsim,
-            seed    = NULL,
-            question_label = as.character(q))
+          summarize_question_pert(df_qr, id_col  = input$col_id,
+                                  lpp_col = input$col_lpp,
+                                  bgp_col = input$col_bgp,
+                                  hpp_col = input$col_hpp,
+                                  AC_col = AC_col_val,
+                                  lambda = input$lambda,
+                                  Nsim = input$Nsim, seed = NULL,
+                                  question_label = as.character(q))
         })
         names(round_results) <- as.character(rounds_q)
         round_results
@@ -405,7 +395,6 @@ server <- function(input, output, session) {
     # Identify questions/rounds for which Assessment Confidence weighting
     # is unavailable
     # -------------------------------------------------------------------------
-    
     # Only assess AC availability when an AC column was supplied
     if (!is.null(AC_col_val)) {
       affected_fewer_than_two <- character(0)
@@ -450,7 +439,6 @@ server <- function(input, output, session) {
         }
       }
       
-      
       # ---------------------------------------------------------------
       # Fewer than two Assessment Confidence responses
       # ---------------------------------------------------------------
@@ -481,7 +469,6 @@ server <- function(input, output, session) {
     # -------------------------------------------------------------------------
     # Bind results for plotting, summaries, and downloads
     # -------------------------------------------------------------------------
-    
     if (is.null(round_col_val)) {
       # ==============================================================
       # SINGLE-ROUND DATA
@@ -509,11 +496,11 @@ server <- function(input, output, session) {
           tibble(Question = q, samples = res_list[[q]]$samples)
         }))
     } else {
+      
       # ==============================================================
       # MULTI-ROUND DATA
       # Flatten Question -> Round -> Result into data frames
       # ==============================================================
-      
       summary_all <- bind_rows(
         lapply(names(res_list), function(q) {
           bind_rows(lapply(names(res_list[[q]]), function(rnd) {
@@ -650,9 +637,7 @@ server <- function(input, output, session) {
   }, ignoreInit = TRUE)
   
   plot_results <- reactive({
-    
     req(results())
-    
     r <- results()
     
     # --------------------------------------------------
@@ -734,12 +719,9 @@ server <- function(input, output, session) {
       r$samples_all <- r$samples_all %>%
         filter(as.character(Round) == selected_round)
     }
-    
     r
-    
   })
-  
-  
+
   ###########################################################################
   # Single PNG downloads (use current selections in results()) 
   ###########################################################################
@@ -892,8 +874,7 @@ server <- function(input, output, session) {
         
         round_col = if (
           !is.null(input$col_round) &&
-          !identical(input$col_round, "<none>")
-        ) {
+          !identical(input$col_round, "<none>")) {
           input$col_round
         } else {
           NULL

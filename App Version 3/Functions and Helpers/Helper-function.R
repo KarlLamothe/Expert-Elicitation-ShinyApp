@@ -449,7 +449,7 @@ format_summary_columns <- function(df) {
       "Assessment confidence available" = AC_available,
       "Assessment confidence responses" = N_AC,
       "Assessment confidence response rate" = AC_Response_Rate,
-      
+      "Assessment confidence unavailable reason" = AC_unavailable_reason,
       "Lowest plausible probability" = Hard_Union_LPP,
       "Highest plausible probability" = Hard_Union_HPP,
       
