@@ -2,7 +2,7 @@
 
 An R Shiny application developed to support structured expert elicitation for ecological decision-making under uncertainty.
 
-This repository contains two versions of the application:
+This repository contains three versions of the application:
 
 - **Version 1:** the original expert-elicitation framework using equal-weight aggregation.
 - **Version 2:** an expanded framework incorporating expert assessment confidence and optional multi-round elicitation.
@@ -30,7 +30,7 @@ This version is retained to preserve the original implementation of the elicitat
 
 ### Version 2: Assessment Confidence, Multi-Round Elicitation, and Facilitator Reporting
 
-`App Version 2` contains the current implementation of the application.
+`App Version 2` contains the second implementation of the application, retained for reproducibility.
 
 Version 2 extends the base framework in three ways.
 
@@ -40,7 +40,7 @@ Version 2 extends the base framework in three ways.
 
 #### Assessment Confidence
 
-Experts can report an **Assessment Confidence (AC)** from 0 to 100 alongside their probability estimates.
+Experts can report an **Assessment Confidence (AC)** from 0 to 10 alongside their probability estimates.
 
 Assessment confidence is used to modify each expert's relative contribution to a AC-weighted pooled distribution while leaving the expert's individual PERT distribution unchanged.
 
@@ -156,6 +156,10 @@ Expert-Elicitation-ShinyApp/
 └── App Version 3/
     ├── Data/
     ├── Functions and Helpers/
+    ├── Reporting/
+    ├── Server/
+    ├── UI/
+    ├── www/
     ├── App-Server.R
     ├── App-UI.R
     ├── Google-Sheets-Setup.md

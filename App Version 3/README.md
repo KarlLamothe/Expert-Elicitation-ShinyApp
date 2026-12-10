@@ -23,7 +23,7 @@ For Yes/No questions, experts provide a binary response.
 
 For ranking questions, experts rank a set of alternatives, management options, scenarios, species, threats, or other entities according to the elicitation objective.
 
-Version 3 continues to support optional **Assessment Confidence (AC)** values ranging from 0 to 100. Assessment Confidence modifies the contribution of each expert to pooled summaries while leaving individual responses unchanged.
+Version 3 continues to support optional **Assessment Confidence (AC)** values ranging from 0 to 10. Assessment Confidence modifies the contribution of each expert to pooled summaries while leaving individual responses unchanged. Blank values are treated as 10 (full confidence) when weighting.
 
 The application calculates both:
 
@@ -232,7 +232,7 @@ Experts rank alternatives, which may represent:
 
 # Input Data Structure
 
-Version 3 supports multiple response formats depending on question type.
+Version 3 supports multiple response formats depending on question type. If the file has no `Question_Type` column, the app infers it: ranking if Option and Rank are mapped, yes/no if only Response is mapped, otherwise probability. **Numeric questions require a `Question_Type` column.** Type values are not case-sensitive. If the file has no question column, select `<none>` and the data is treated as a single question.
 
 ---
 
@@ -256,10 +256,10 @@ Example rows:
 
 ```text
 Question  Round  Participant  LPP   BGP   HPP   AC
-1         1      P1           0.20  0.40  0.60  70
-1         1      P2           0.30  0.50  0.75  65
-1         2      P1           0.25  0.50  0.70  85
-1         2      P2           0.35  0.55  0.75  75
+1         1      P1           0.20  0.40  0.60  7
+1         1      P2           0.30  0.50  0.75  6
+1         2      P1           0.25  0.50  0.70  8
+1         2      P2           0.35  0.55  0.75  7
 ```
 
 ---
@@ -366,13 +366,8 @@ The application checks for:
 Numeric questions must satisfy:
 
 ```math
+LPP > 0
 LPP ≤ BGP ≤ HPP
-```
-
-and:
-
-```math
-LPP < HPP
 ```
 
 The application checks for:
@@ -391,8 +386,7 @@ Yes/No questions must contain valid responses.
 Accepted values are:
 
 ```text
-Yes
-No
+Yes, No, y, n, true, false, 1, 0
 ```
 
 The application checks for:
@@ -422,14 +416,16 @@ The application checks for:
 Assessment Confidence values must satisfy:
 
 ```math
-0 ≤ AC ≤ 100
+0 ≤ AC ≤ 10
 ```
 
 The application checks for:
 
 - values below 0;
-- values above 100; and
+- values above 10; and
 - invalid numeric entries.
+
+AC-weighted results need at least two experts who reported AC; otherwise only equal-weight results are shown.
 
 ---
 
