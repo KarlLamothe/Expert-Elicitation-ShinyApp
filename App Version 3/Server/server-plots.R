@@ -59,18 +59,34 @@ register_plots <- function(input, output, results, plot_results, raw_df) {
         filter(as.character(.data[[round_col]]) ==
                  as.character(input$round_filter))
     }
-    df_plot <- filter_selected_questions(df_plot, input$question_multi,
-                                         input$col_question)
-    question_list <- split(df_plot, as.character(df_plot[[input$col_question]]))
+    has_q <- !identical(input$col_question, "<none>")
+    q_col <- if (has_q) input$col_question else "__Question__"
+    if (!has_q) df_plot[[q_col]] <- "Q1"
+    
+    df_plot <- filter_selected_questions(df_plot, input$question_multi, q_col)
+    question_list <- split(df_plot, as.character(df_plot[[q_col]]))
     plots <- list()
     
-    for (q in names(question_list)) {
+    for (q in sort_questions(names(question_list))) {
       df_q <- question_list[[q]]
       q_type <- if ("Question_Type" %in% names(df_q)) {
         unique(df_q$Question_Type)[1]
       } else {
         "probability"
       }
+      
+      mapped <- function(x) {
+        !is.null(x) && x != "<none>" && x %in% names(df_q)
+      }
+      has_cols <- switch(
+        q_type,
+        probability = ,
+        numeric = mapped(input$col_lpp) && mapped(input$col_bgp) &&
+          mapped(input$col_hpp),
+        yesno   = mapped(input$col_response),
+        ranking = mapped(input$col_option) && mapped(input$col_rank),
+        FALSE)
+      if (!has_cols) next
       
       p <- switch(
         q_type,
@@ -81,7 +97,7 @@ register_plots <- function(input, output, results, plot_results, raw_df) {
           bgp_col = input$col_bgp,
           hpp_col = input$col_hpp,
           export = export,
-          question_col = input$col_question,
+          question_col = q_col,
           round_col = round_col),
         numeric = build_numeric_individuals_plot(
           df = df_q,
@@ -89,15 +105,16 @@ register_plots <- function(input, output, results, plot_results, raw_df) {
           lpp_col = input$col_lpp,
           bgp_col = input$col_bgp,
           hpp_col = input$col_hpp,
-          question_col = input$col_question,
+          question_col = q_col,
           export = export,
           round_col = round_col),
-        yesno = build_yesno_individuals_plot(
+        yesno = {
+          build_yesno_individuals_plot(
           df = df_q,
           id_col = input$col_id,
           response_col = input$col_response,
           export = export,
-          round_col = round_col),
+          round_col = round_col)},
         ranking = build_ranking_individuals_plot(
           df = df_q,
           id_col = input$col_id,
@@ -111,6 +128,8 @@ register_plots <- function(input, output, results, plot_results, raw_df) {
       }
     }
     
+    validate(need(length(plots) > 0,
+                  "No plots to show for the selected questions and columns."))
     patchwork::wrap_plots(plots, ncol = length(plots)) +
       patchwork::plot_layout(guides = "collect")
   }
@@ -184,7 +203,7 @@ register_plots <- function(input, output, results, plot_results, raw_df) {
         next
       }
       dens_mix_q   <- filter_question(r$dens_mix_all, q)
-      dens_mix_w_q <- filter_question(r$dens_mix_w_all, q)
+      dens_mix_w_q <- drop_if_all_na(filter_question(r$dens_mix_w_all, q), "density")
       dens_ind_q   <- filter_question(r$dens_ind_all, q)
       
       if (q_type == "probability") {
@@ -225,7 +244,7 @@ register_plots <- function(input, output, results, plot_results, raw_df) {
     if (length(plots) == 0) {
       return(ggplot() + annotate("text", x = 1, y = 1,
                                  label = paste(
-                                   "No distribution-based visualizations are available",
+                                   "No distribution-based visualizations\nare available",
                                    "for the selected question type."),
                                  size = 6) + theme_void())
     }
@@ -275,7 +294,7 @@ register_plots <- function(input, output, results, plot_results, raw_df) {
       }
       
       cdf_mix_q   <- filter_question(r$cdf_mix_all, q)
-      cdf_mix_w_q <- filter_question(r$cdf_mix_w_all, q)
+      cdf_mix_w_q <- drop_if_all_na(filter_question(r$cdf_mix_w_all, q), "cdf")
       cdf_ind_q   <- filter_question(r$cdf_ind_all, q)
       
       if (q_type == "probability") {
@@ -309,7 +328,7 @@ register_plots <- function(input, output, results, plot_results, raw_df) {
       
       return(ggplot() + annotate("text", x = 1, y = 1,
                                  label = paste(
-                                   "No distribution-based visualizations are available",
+                                   "No distribution-based visualizations\nare available",
                                    "for the selected question type."),
                                  size = 6) + theme_void())
     }

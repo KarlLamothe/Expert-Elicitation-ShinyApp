@@ -37,27 +37,30 @@ summarize_question_pert <- function(df,
   }
   
   # Assessment Confidence:
-  # Missing values remain missing and are excluded from the
-  # Assessment Confidence-weighted pool.
+  # Blank values count as full confidence (10) for weighting, but we
+  # remember who actually reported a value for the diagnostics.
   if (!is.null(AC_col) && AC_col %in% names(df)) {
     raw_AC <- suppressWarnings(as.numeric(df[[AC_col]]))
     # Values have already been validated by the application,
     # but retain bounds defensively.
     raw_AC <- pmax(pmin(raw_AC, 10), 0)
+    AC_reported <- !is.na(raw_AC)
+    raw_AC[!AC_reported] <- 10
     df2$AC <- raw_AC
   } else {
     # No Assessment Confidence data were supplied
+    AC_reported <- rep(FALSE, nrow(df2))
     df2$AC <- NA_real_
   }
   
   # Identify participants who supplied Assessment Confidence
-  AC_observed <- !is.na(df2$AC)
-  N_AC <- sum(AC_observed)
+  AC_observed <- !is.na(df2$AC)      # has a usable weight (blanks = 10)
+  N_AC <- sum(AC_reported)           # actually supplied a value
   total_ac <- sum(df2$AC[AC_observed], na.rm = TRUE)
   
   # Assessment Confidence weighting requires:
-  #   1. at least two participants with observed AC; and
-  #   2. at least one positive AC value.
+  #   1. at least two participants who reported AC; and
+  #   2. at least one positive AC weight.
   AC_available <- (N_AC >= 2 &&
       is.finite(total_ac) &&
       total_ac > 0)
@@ -402,11 +405,11 @@ summarize_question_yesno <- function(df, id_col, response_col, AC_col = NULL,
   if (!is.null(AC_col) &&
       AC_col %in% names(df)) {
     AC <- suppressWarnings(as.numeric(df[[AC_col]]))
-    AC[is.na(AC)] <- 100
+    AC[is.na(AC)] <- 10
     valid_ac <- !is.na(response_bin)
     AC_available <- sum(valid_ac) >= 2
   } else {
-    AC <- rep(100, nrow(df))
+    AC <- rep(NA_real_, nrow(df))
     valid_ac <- !is.na(response_bin)
     AC_available <- FALSE
   }

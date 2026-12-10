@@ -14,7 +14,13 @@ register_analysis <- function(input, raw_df, question_metadata) {
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
     df <- raw_df()
     validate(need(!is.null(df), "No data available. Please upload data or select a data source."))
-    req(input$col_id, input$col_lpp, input$col_bgp, input$col_hpp)
+    req(input$col_id)
+    
+    if (!identical(input$col_question, "<none>") &&
+        length(setdiff(input$question_multi, "All")) == 0) {
+      showNotification("Select at least one question to analyze.", type = "warning")
+      return(NULL)
+    }
     
     # Backwards compatibility:
     # permit analysis of datasets that contain only a single question by
@@ -24,6 +30,23 @@ register_analysis <- function(input, raw_df, question_metadata) {
       df <- df %>% mutate(`__Question__` = "Q1")
     }
     q_col <- if (has_q) input$col_question else "__Question__"
+    
+    if (has_q && !is.null(input$question_multi)) {
+      sel <- setdiff(input$question_multi, "All")
+      if (length(sel) > 0) {
+        df <- df %>% filter(.data[[q_col]] %in% sel)
+      }
+    }
+    
+    missing_cols <- missing_mapped_columns(df, input)
+    if (length(missing_cols) > 0) {
+      showModal(modalDialog(
+        title = "Column mapping incomplete",
+        tags$p("The selected questions need columns that are not mapped:"),
+        tags$ul(lapply(missing_cols, tags$li)),
+        footer = modalButton("Close"), easyClose = TRUE))
+      return(NULL)
+    }
     
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
     # Input Validation
@@ -78,17 +101,8 @@ register_analysis <- function(input, raw_df, question_metadata) {
           footer = modalButton("Close"), easyClose = TRUE, size = "l"))
       return(NULL)
     }
-    
-    # Restrict analysis to user-selected questions.
-    # The underlying dataset may contain many questions, but only selected
-    # questions are carried forward into the analysis pipeline.
-    if (has_q && !is.null(input$question_multi)) {
-      sel <- setdiff(input$question_multi, "All")
-      if (length(sel) > 0) {
-        df <- df %>% filter(.data[[q_col]] %in% sel)
-      }
-    }
-    qs <- unique(df[[q_col]])
+
+    qs <- sort_questions(df[[q_col]])
     
     # Lookup table used to dispatch each question to the appropriate
     # analysis workflow (probability, numeric, yes/no, ranking).

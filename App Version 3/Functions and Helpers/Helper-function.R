@@ -1,6 +1,11 @@
 #############################################################################
 # Choose a reasonable default for Question identifier column
 #############################################################################
+# best_question_col()
+# Guesses which column holds the question ID so the "Question" dropdown has a
+# sensible default. Prefers an exact "Question" column, then names like
+# Question_ID / QID / Q (excluding text/description columns). If several match,
+# picks the most populated one. Returns "<none>" when nothing fits.
 best_question_col <- function(df) {
   cols <- names(df)
   
@@ -38,9 +43,25 @@ best_question_col <- function(df) {
   cand[which.max(score)]
 }
 
-#############################################################################
-# Validate expert elicitation input data
-#############################################################################
+# validate_elicitation_data()
+# Checks the mapped data before analysis and collects every problem found,
+# rather than stopping at the first one.
+# Returns list(valid = TRUE/FALSE, problems = character vector).
+#
+# Steps:
+#   1. Build check_df: a standardized copy of the mapped columns. Unmapped
+#      columns become NA through col_or_na().
+#   2. Check each row according to its Question_Type:
+#        yesno       -> response is present and recognizable (then skip)
+#        ranking     -> rank is a positive whole number (then skip)
+#        probability -> three estimates present, numeric, within range
+#        numeric     -> three estimates present, numeric, non-negative
+#        all of these -> LPP < HPP and BGP lies between them
+#      Assessment confidence is checked for every type, if mapped.
+#   3. Check for duplicate participant/question/round responses
+#      (ranking is excluded because it uses one row per option).
+#   4. Ranking-only checks: complete rank sequence starting at 1, no repeated
+#      options and no repeated ranks per participant.
 
 validate_elicitation_data <- function(df, id_col, question_col, lpp_col, bgp_col,
                                       hpp_col, response_col = NULL,
@@ -77,9 +98,9 @@ validate_elicitation_data <- function(df, id_col, question_col, lpp_col, bgp_col
     },
     
     Participant = df[[id_col]],
-    LPP = suppressWarnings(as.numeric(df[[lpp_col]])),
-    BGP = suppressWarnings(as.numeric(df[[bgp_col]])),
-    HPP = suppressWarnings(as.numeric(df[[hpp_col]])),
+    LPP = suppressWarnings(as.numeric(col_or_na(df, lpp_col))),
+    BGP = suppressWarnings(as.numeric(col_or_na(df, bgp_col))),
+    HPP = suppressWarnings(as.numeric(col_or_na(df, hpp_col))),
     stringsAsFactors = FALSE)
   
   # Optional Assessment Confidence
@@ -104,9 +125,9 @@ validate_elicitation_data <- function(df, id_col, question_col, lpp_col, bgp_col
   
   # Preserve original probability values so we can distinguish
   # missing values from non-numeric entries
-  check_df$LPP_raw <- df[[lpp_col]]
-  check_df$BGP_raw <- df[[bgp_col]]
-  check_df$HPP_raw <- df[[hpp_col]]
+  check_df$LPP_raw <- col_or_na(df, lpp_col)
+  check_df$BGP_raw <- col_or_na(df, bgp_col)
+  check_df$HPP_raw <- col_or_na(df, hpp_col)
   
   # -------------------------------------------------------------------------
   # Helper for readable response identifiers
@@ -132,6 +153,13 @@ validate_elicitation_data <- function(df, id_col, question_col, lpp_col, bgp_col
   for (i in seq_len(nrow(check_df))) {
     label <- response_label(i)
     question_type <- tolower(as.character(check_df$Question_Type[i]))
+    
+    if (is.na(question_type) ||
+        !question_type %in% c("probability", "numeric", "yesno", "ranking")) {
+      problems <- c(problems, paste0(label,
+                                     ": Question type must be probability, numeric, yesno, or ranking."))
+      next
+    }
     
     # Required identifiers
     if (is.na(check_df$Question[i]) ||
@@ -299,14 +327,14 @@ validate_elicitation_data <- function(df, id_col, question_col, lpp_col, bgp_col
       AC_raw <- check_df$AC_raw[i]
       AC <- check_df$AC[i]
       
-      # Missing AC is allowed and will be interpreted as 100
+      # Missing AC is allowed and will be interpreted as 10
       if (!is.na(AC_raw) &&
           trimws(as.character(AC_raw)) != "") {
         
         if (is.na(AC)) {
           problems <- c(problems, paste0(label, ": Assessment confidence must be numeric or left blank."))
           
-        } else if (AC < 0 || AC > 100) {
+        } else if (AC < 0 || AC > 10) {
           problems <- c(problems, paste0(label, ": Assessment confidence must be between 0 and 10."))
         }
       }
@@ -388,10 +416,16 @@ validate_elicitation_data <- function(df, id_col, question_col, lpp_col, bgp_col
   list(valid = length(problems) == 0, problems = unique(problems))
 }
 
+# choose_round_facet_cols()
+# Number of facet columns used for Delphi plots: one column per question, with
+# rounds stacked as rows.
 choose_round_facet_cols <- function(n_questions) {
   n_questions
 }
 
+# filter_selected_questions()
+# Keeps only rows whose question is in the user's selection. "All" is ignored,
+# and an empty selection leaves the data unfiltered.
 filter_selected_questions <- function(df, selected_questions, question_col) {
   sel <- setdiff(selected_questions, "All")
   if (length(sel) > 0) {
@@ -402,6 +436,9 @@ filter_selected_questions <- function(df, selected_questions, question_col) {
   df
 }
 
+# standardize_yesno()
+# Converts yes/y/true/1 -> 1 and no/n/false/0 -> 0 (case-insensitive).
+# Anything else becomes NA, which validation reports separately.
 standardize_yesno <- function(x) {
   x <- trimws(tolower(as.character(x)))
   case_when(
@@ -411,6 +448,9 @@ standardize_yesno <- function(x) {
   )
 }
 
+# extract_facet()
+# Pulls one named plot table (e.g. "mixture") from a result object and adds
+# the Round column. Returns NULL if the table doesn't exist.
 extract_facet <- function(obj, facet_name, rnd) {
   if (is.null(obj$facet)) {
     return(NULL)
@@ -423,7 +463,9 @@ extract_facet <- function(obj, facet_name, rnd) {
     mutate(Round = rnd, .after = Question)
 }
 
-# Applies fn(obj, rnd) to every Question x Round result and row-binds the output.
+# bind_question_rounds()
+# Applies fn(result, round, question) to every Question x Round result in a
+# nested list and row-binds the outputs. Used to flatten multi-round results.
 bind_question_rounds <- function(res_list, fn) {
   bind_rows(lapply(names(res_list), function(q) {
     bind_rows(lapply(names(res_list[[q]]), function(rnd) {
@@ -432,20 +474,26 @@ bind_question_rounds <- function(res_list, fn) {
   }))
 }
 
-# Shorthand for the facet tables.
+# bind_facet()
+# Shortcut: stacks one facet table across all questions and rounds.
 bind_facet <- function(res_list, facet_name) {
   bind_question_rounds(res_list, function(obj, rnd, q) {
     extract_facet(obj, facet_name, rnd)
   })
 }
 
-# saving pngs
+# save_png()
+# Saves a ggplot at 600 dpi on a white background using the plot dimensions
+# returned by export_dimensions().
 save_png <- function(file, plot, dims) {
   ggsave(filename = file, plot = plot,
          width = dims$width, height = dims$height,
          dpi = 600, units = "in", bg = "white", limitsize = FALSE)
 }
 
+# add_question_text()
+# Adds a Question_Text column to a results table by looking up each question's
+# first text value in the raw data. No-op when no text column is mapped.
 add_question_text <- function(df, raw_df, question_col, text_col) {
   if (is.null(text_col) || identical(text_col, "<none>")) return(df)
   lookup <- raw_df %>%
@@ -457,9 +505,9 @@ add_question_text <- function(df, raw_df, question_col, text_col) {
     relocate(Question_Text, .after = Question)
 }
 
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
-# Question Type Resolver
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
+# get_question_type()
+# Looks up a question's type in the metadata table. Defaults to "probability"
+# when the question isn't found.
 get_question_type <- function(question_id, metadata) {
   idx <- match(question_id, metadata$Question)
   if (is.na(idx)) {
@@ -468,9 +516,10 @@ get_question_type <- function(question_id, metadata) {
   metadata$Question_Type[idx]
 }
 
-################################################################################
-################################################################################
-# One lookup for every summary column label: "New label" = "old_name"
+# summary_labels
+# Lookup of display names for the summary columns, written as
+# "Clean label" = "internal_name". Edit this one place to rename a column
+# everywhere it appears (app tables, CSV/ZIP downloads, PDF).
 summary_labels <- c(
   "Question type"                                   = "Question_Type",
   "Question text"                                   = "Question_Text",
@@ -508,6 +557,8 @@ summary_labels <- c(
   "PERT lambda"                                     = "Lambda",
   "Simulations"                                     = "Nsim")
 
+# ranking_labels
+# Same idea for the ranking summary table.
 ranking_labels <- c(
   "Mean rank"         = "Mean_Rank",
   "Median rank"       = "Median_Rank",
@@ -515,10 +566,15 @@ ranking_labels <- c(
   "First-place votes" = "First_Place_Votes",
   "Last-place votes"  = "Last_Place_Votes")
 
+# format_summary_columns() / format_ranking_columns()
+# Apply the lookups with rename(any_of()). Columns that aren't in the data
+# are ignored, so these are safe for any question type.
 format_summary_columns <- function(df) df %>% rename(any_of(summary_labels))
 format_ranking_columns <- function(df) df %>% rename(any_of(ranking_labels))
 
-# Column groups used to split the wide Detailed Results table
+# summary_groups
+# Defines which internal columns belong in each table of the split Detailed
+# Results view. A column not listed here is not displayed there.
 summary_groups <- list(
   "Equal-weight pooled estimates"             = c("EqW_Mean", "EqW_Median", "EqW_5th", "EqW_95th"),
   "Confidence-weighted pooled estimates"      = c("ACW_Mean", "ACW_Median", "ACW_5th", "ACW_95th", "ACW_Effect"),
@@ -529,6 +585,11 @@ summary_groups <- list(
                                                   "ACW_Yes", "ACW_No"),
   "Elicitation settings"                      = c("Hard_Union_LPP", "Hard_Union_HPP", "Lambda", "Nsim"))
 
+# split_summary_tables()
+# Splits the wide summary into one table per group in summary_groups. Each
+# table keeps the identifier columns, drops all-NA rows (for example Yes/No
+# columns for a probability question), and gets clean labels.
+# Returns a named list; groups with no data are dropped.
 split_summary_tables <- function(df,
                                  id_cols = c("Question", "Round", "Question_Type", "N_Participants")) {
   ids <- intersect(id_cols, names(df))
@@ -543,3 +604,248 @@ split_summary_tables <- function(df,
   })
   Filter(Negate(is.null), tbls)
 }
+
+# col_or_na()
+# Returns df[[col]], or a column of NA when col is NULL, "<none>" or not in
+# the data. Lets code read an optional mapped column without special-casing.
+col_or_na <- function(df, col) {
+  if (is.null(col) || identical(col, "<none>") || !col %in% names(df)) {
+    rep(NA, nrow(df))
+  } else df[[col]]
+}
+
+# missing_mapped_columns()
+# Lists the columns a dataset needs but the user hasn't mapped, based on which
+# question types are present (estimates for probability/numeric, Response for
+# yes/no, Option and Rank for ranking). Used for the "Column mapping
+# incomplete" message.
+missing_mapped_columns <- function(df, input) {
+  est  <- c("Lowest plausible" = "col_lpp", "Best guess" = "col_bgp",
+            "Highest plausible" = "col_hpp")
+  need <- list(probability = est, numeric = est,
+               yesno   = c("Response" = "col_response"),
+               ranking = c("Ranking option" = "col_option", "Rank" = "col_rank"))
+  types <- unique(tolower(as.character(df$Question_Type)))
+  msgs <- character(0)
+  for (t in intersect(types, names(need))) {
+    for (lbl in names(need[[t]])) {
+      v <- input[[need[[t]][[lbl]]]]
+      if (is.null(v) || identical(v, "<none>") || !v %in% names(df)) {
+        msgs <- c(msgs, paste0("Map the '", lbl, "' column: it is required for ",
+                               t, " questions."))
+      }
+    }
+  }
+  unique(msgs)
+}
+
+# sort_questions()
+# Sorts question labels numerically when all are numbers (7 before 12),
+# otherwise alphabetically. Always returns unique character values.
+sort_questions <- function(x) {
+  x <- unique(as.character(x))
+  num <- suppressWarnings(as.numeric(x))
+  if (all(!is.na(num))) x[order(num)] else sort(x)
+}
+
+# infer_question_types()
+# Used when there is no Question_Type column. Decides each question's type
+# from which mapped columns contain data: ranking (option and rank filled),
+# yes/no (response filled, no estimates) or probability (default). Numeric
+# can't be inferred, so it needs a Question_Type column.
+infer_question_types <- function(df, input) {
+  filled <- function(col) {
+    if (is.null(col) || identical(col, "<none>") || !col %in% names(df)) {
+      return(rep(FALSE, nrow(df)))
+    }
+    x <- df[[col]]
+    !is.na(x) & trimws(as.character(x)) != ""
+  }
+  q <- input$col_question
+  grp <- if (is.null(q) || identical(q, "<none>") || !q %in% names(df)) {
+    rep("all", nrow(df))
+  } else as.character(df[[q]])
+  
+  est  <- filled(input$col_lpp) | filled(input$col_bgp) | filled(input$col_hpp)
+  rank <- filled(input$col_option) & filled(input$col_rank)
+  yn   <- filled(input$col_response)
+  
+  by_q <- vapply(split(seq_len(nrow(df)), grp), function(i) {
+    if (any(rank[i])) "ranking"
+    else if (any(yn[i]) && !any(est[i])) "yesno"
+    else "probability"
+  }, character(1))
+  unname(by_q[grp])
+}
+
+# build_round_comparison()
+# Builds the Round 1 vs Round 2 table for probability/numeric questions,
+# including changes in pooled means and assessment confidence.
+# Returns NULL unless rounds "1" and "2" both exist.
+build_round_comparison <- function(summ) {
+  summ <- summ %>% filter(Question_Type %in% c("probability", "numeric"))
+  if (nrow(summ) == 0 || !"Round" %in% names(summ)) return(NULL)
+  if (!all(c("1", "2") %in% unique(as.character(summ$Round)))) return(NULL)
+  
+  r1 <- summ %>% filter(as.character(Round) == "1") %>%
+    select(Question, EqW_Mean_R1 = EqW_Mean, ACW_Mean_R1 = ACW_Mean, Mean_AC_R1 = Mean_AC)
+  r2 <- summ %>% filter(as.character(Round) == "2") %>%
+    select(Question, EqW_Mean_R2 = EqW_Mean, ACW_Mean_R2 = ACW_Mean, Mean_AC_R2 = Mean_AC)
+  
+  left_join(r1, r2, by = "Question") %>%
+    mutate(`Δ Equal-weight mean` = EqW_Mean_R2 - EqW_Mean_R1,
+           `Δ AC-weighted mean` = ACW_Mean_R2 - ACW_Mean_R1,
+           `Δ Assessment confidence` = Mean_AC_R2 - Mean_AC_R1) %>%
+    rename(`Equal-weight mean (R1)` = EqW_Mean_R1,
+           `Equal-weight mean (R2)` = EqW_Mean_R2,
+           `AC-weighted mean (R1)` = ACW_Mean_R1,
+           `AC-weighted mean (R2)` = ACW_Mean_R2,
+           `Average Assessment confidence (R1)` = Mean_AC_R1,
+           `Average Assessment confidence (R2)` = Mean_AC_R2) %>%
+    mutate(across(where(is.numeric), ~ round(.x, 2)))
+}
+
+# build_ranking_comparison()
+# Builds the Round 1 vs Round 2 table for ranking questions: rank position,
+# mean rank and first-place votes, with the change in each. Returns NULL
+# unless rounds "1" and "2" both exist.
+build_ranking_comparison <- function(ranking_tbl) {
+  if (is.null(ranking_tbl) || nrow(ranking_tbl) == 0 ||
+      !"Round" %in% names(ranking_tbl)) return(NULL)
+  if (!all(c("1", "2") %in% unique(as.character(ranking_tbl$Round)))) return(NULL)
+  
+  ranking_tbl <- ranking_tbl %>%
+    arrange(Question, Round, Mean_Rank) %>%
+    group_by(Question, Round) %>%
+    mutate(Rank_Position = row_number()) %>%
+    ungroup()
+  
+  r1 <- ranking_tbl %>% filter(as.character(Round) == "1") %>%
+    select(Question, Option, Rank_R1 = Rank_Position,
+           Mean_Rank_R1 = Mean_Rank, First_Place_R1 = First_Place_Votes)
+  r2 <- ranking_tbl %>% filter(as.character(Round) == "2") %>%
+    select(Question, Option, Rank_R2 = Rank_Position,
+           Mean_Rank_R2 = Mean_Rank, First_Place_R2 = First_Place_Votes)
+  
+  left_join(r1, r2, by = c("Question", "Option")) %>%
+    mutate(`Δ Rank` = case_when(
+      Rank_R2 < Rank_R1 ~ paste0("↑", Rank_R1 - Rank_R2),
+      Rank_R2 > Rank_R1 ~ paste0("↓", Rank_R2 - Rank_R1), TRUE ~ "-"),
+      `Δ Mean Rank (R2-R1)` = round(Mean_Rank_R2 - Mean_Rank_R1, 2),
+      `Δ First Place Votes` = First_Place_R2 - First_Place_R1) %>%
+    select(Question, Option,
+           `Rank (R1)` = Rank_R1, `Rank (R2)` = Rank_R2, `Δ Rank`,
+           `Mean Rank (R1)` = Mean_Rank_R1, `Mean Rank (R2)` = Mean_Rank_R2,
+           `Δ Mean Rank (R2-R1)`,
+           `1st Place Votes (R1)` = First_Place_R1,
+           `1st Place Votes (R2)` = First_Place_R2, `Δ First Place Votes`) %>%
+    arrange(Question, `Rank (R2)`)
+}
+
+# Removes rows where the weighted curve is NA (AC weighting unavailable for
+# that question or round). Returns NULL if nothing is left, so the plot
+# builders skip the AC-weighted line.
+drop_if_all_na <- function(df, col) {
+  if (is.null(df) || nrow(df) == 0) return(NULL)
+  df <- df[!is.na(df[[col]]), , drop = FALSE]
+  if (nrow(df) == 0) NULL else df
+}
+
+# summary_card()
+# One stat card in the same style as the probability/numeric cards.
+summary_card <- function(value, label, colour = "#245674", width = 3, size = 28) {
+  column(width,
+         div(style = "background-color:#f7f9fa; border:1px solid #dddddd;
+                      border-radius:8px; padding:18px 8px; text-align:center;
+                      margin-bottom:12px; min-height:110px;",
+             div(style = paste0("font-size:", size, "px; font-weight:600; color:",
+                                colour, ";"), value),
+             div(style = "color:#666666; font-size:13px; margin-top:5px;", label)))
+}
+
+# round_heading()
+# Small bold label above a row of cards. NULL when there is no Round column.
+round_heading <- function(r) {
+  if (is.null(r)) return(NULL)
+  tags$p(style = "font-weight:600; color:#1f5a7a; margin:6px 0 4px;",
+         paste("Round", r))
+}
+
+fmt_ac <- function(x) if (is.na(x)) "n/a" else paste0(round(x, 1), "/10")
+
+# yesno_cards()
+# One row of cards per round for a single yes/no question. Later rounds show
+# the change in equal-weight Yes versus the previous round.
+yesno_cards <- function(s) {
+  rounds <- if ("Round" %in% names(s)) sort_questions(s$Round) else NULL
+  rows_for <- if (is.null(rounds)) list(NULL) else as.list(rounds)
+  
+  get_row <- function(r) {
+    d <- if (is.null(r)) s else s[as.character(s$Round) == r, ]
+    d[1, ]
+  }
+  
+  rows <- lapply(seq_along(rows_for), function(i) {
+    r    <- rows_for[[i]]
+    cur  <- get_row(r)
+    prev_r <- if (i > 1) rows_for[[i - 1]] else NULL
+    prev <- if (!is.null(prev_r)) get_row(prev_r) else NULL
+    
+    yes <- cur$EqW_Yes
+    verdict <- if (yes > 0.5) "Yes" else if (yes < 0.5) "No" else "Tied"
+    verdict_col <- c(Yes = "#4C956C", No = "#D55E00", Tied = "#245674")[[verdict]]
+    
+    yes_label <- "Equal-weight Yes"
+    if (!is.null(prev)) {
+      yes_label <- paste0(yes_label, " (",
+                          sprintf("%+.0f", 100 * (yes - prev$EqW_Yes)),
+                          " pts vs Round ", prev_r, ")")
+    }
+    
+    tagList(
+      round_heading(r),
+      fluidRow(
+        summary_card(verdict,
+                     paste0(cur$Yes_Count, " of ", cur$Yes_Count + cur$No_Count,
+                            " experts said Yes"), verdict_col),
+        summary_card(sprintf("%.0f%%", 100 * yes), yes_label),
+        summary_card(if (is.na(cur$ACW_Yes)) "n/a" else sprintf("%.0f%%", 100 * cur$ACW_Yes),
+                     "AC-weighted Yes"),
+        summary_card(fmt_ac(cur$Mean_AC),
+                     "Average assessment confidence")))
+  })
+  do.call(tagList, rows)
+}
+
+# ranking_cards()
+# One row of cards per round for a single ranking question. Later rounds note
+# whether the top option changed from the previous round.
+ranking_cards <- function(rank_tbl, s) {
+  rank_tbl <- rank_tbl[as.character(rank_tbl$Question) ==
+                         as.character(s$Question[1]), ]
+  rounds <- if ("Round" %in% names(rank_tbl)) sort_questions(rank_tbl$Round) else NULL
+  rows_for <- if (is.null(rounds)) list(NULL) else as.list(rounds)
+  
+  ordered <- function(r) {
+    d <- if (is.null(r)) rank_tbl else rank_tbl[as.character(rank_tbl$Round) == r, ]
+    d[order(d$Mean_Rank), ]
+  }
+  
+  rows <- lapply(seq_along(rows_for), function(i) {
+    r   <- rows_for[[i]]
+    top <- ordered(r)[1, ]
+    n   <- if (is.null(r)) s$N_Participants[1] else
+      s$N_Participants[as.character(s$Round) == r][1]
+    
+    tagList(
+      round_heading(r),
+      fluidRow(
+        summary_card(top$Option, "Top-ranked option", size = 22),
+        summary_card(sprintf("%.2f", top$Mean_Rank),
+                     "Mean rank of top option (1 = best)"),
+        summary_card(paste0(top$First_Place_Votes, " of ", n), "First-place votes"),
+        summary_card(n, "Experts")))
+  })
+  do.call(tagList, rows)
+}
+

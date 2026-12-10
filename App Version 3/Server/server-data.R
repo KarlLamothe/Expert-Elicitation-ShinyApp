@@ -84,28 +84,38 @@ register_data <- function(input, output) {
   # ACTIVE DATA SOURCE
   # Returns the currently selected dataset regardless of source
   # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
-  raw_df <- reactive({
+  # Part 1: just loads the data. Does NOT read any column-mapping inputs.
+  source_df <- reactive({
     req(input$data_source)
     if (identical(input$data_source, "demo")) {
-      df <- demo_df
+      demo_df
     } else if (identical(input$data_source, "csv")) {
       req(input$csv_file)
-      df <- read.csv(input$csv_file$datapath, stringsAsFactors = FALSE, check.names = FALSE)
+      read.csv(input$csv_file$datapath, stringsAsFactors = FALSE, check.names = FALSE)
     } else if (identical(input$data_source, "google")) {
       req(sheet_data())
-      df <- sheet_data()
+      sheet_data()
     } else {
-      return(NULL)
+      NULL
     }
-    # Version 3 compatibility
-    if (!is.null(input$col_question_type) &&
-        input$col_question_type != "<none>" &&
-        input$col_question_type %in% names(df)) {
-      
-      names(df)[names(df) == input$col_question_type] <- "Question_Type"
+  })
+  
+  # Part 2: applies the question-type column on top of the loaded data.
+  raw_df <- reactive({
+    df <- source_df()
+    req(df)
+    qt <- input$col_question_type
+    if (!is.null(qt) && qt != "<none>" && qt %in% names(df)) {
+      if (qt != "Question_Type") {
+        df$Question_Type <- NULL            # drop any existing one first
+        names(df)[names(df) == qt] <- "Question_Type"
+      }
     } else if (!"Question_Type" %in% names(df)) {
-      df$Question_Type <- "probability"
+      df$Question_Type <- infer_question_types(df, input)
     }
+    qt_clean <- tolower(trimws(as.character(df$Question_Type)))
+    qt_clean[qt_clean == ""] <- NA
+    df$Question_Type <- qt_clean
     df
   })
   
@@ -117,19 +127,13 @@ register_data <- function(input, output) {
     req(df)
     if (is.null(input$col_question) ||
         input$col_question == "<none>") {
-      return(NULL)
+      # Single-question file: analysis labels it "Q1" (server-analysis.R)
+      return(tibble::tibble(
+        Question = "Q1",
+        Question_Type = unique(df$Question_Type)[1]))
     }
     q_col <- input$col_question
-    if (!is.null(input$col_question_type) && input$col_question_type != "<none>" &&
-        input$col_question_type %in% names(df)) {
-      df %>%
-        distinct(Question = .data[[q_col]],
-                 Question_Type = .data[[input$col_question_type]])
-    } else {
-      df %>%
-        distinct( Question = .data[[q_col]]) %>%
-        mutate(Question_Type = "probability")
-    }
+    df %>% distinct(Question = .data[[q_col]], Question_Type = Question_Type)
   })
   
   # Extract question text from input data
@@ -140,6 +144,11 @@ register_data <- function(input, output) {
       return(NULL)
     }
     q_selected <- input$question_multi
+    if (is.null(input$col_question) || identical(input$col_question, "<none>")) {
+      # No question column: show the text only if the file has just one
+      txt <- unique(na.omit(as.character(df$Question_Text)))
+      return(if (length(txt) == 1) txt else NULL)
+    }
     txt <- df %>%
       dplyr::filter(as.character(.data[[input$col_question]]) ==
                       as.character(q_selected)) %>%
@@ -210,8 +219,8 @@ register_data <- function(input, output) {
   # INPUT COLUMN MAPPING
   # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ #
   output$colmap_ui <- renderUI({
-    req(raw_df())
-    df <- raw_df()
+    req(source_df())
+    df <- source_df()
     cols <- names(df)
     default_question <- best_question_col(df)
     tagList(selectInput("col_question", "Question identifier column",
@@ -254,17 +263,20 @@ register_data <- function(input, output) {
                         selected = if ("Participant" %in% cols)
                           "Participant" else cols[1]),
             selectInput("col_lpp", "Lowest plausible (LPP)",
-                        choices = cols, 
-                        selected = grep( "Lowest|LPP",cols,
-                                         ignore.case = TRUE, value = TRUE)[1]),
+                        choices = c("<none>", cols),
+                        selected = {
+                          hit <- grep("Lowest|LPP", cols, ignore.case = TRUE, value = TRUE)
+                          if (length(hit) > 0) hit[1] else "<none>"}),
+            selectInput("col_hpp", "Highest plausible (HPP)",
+                        choices = c("<none>", cols),
+                        selected = {
+                          hit <- grep("Highest|HPP", cols, ignore.case = TRUE, value = TRUE)
+                          if (length(hit) > 0) hit[1] else "<none>"}),
             selectInput("col_bgp", "Best guess (BGP)",
-                        choices = cols,
-                        selected = grep("Best|BGP", cols, 
-                                        ignore.case = TRUE, value = TRUE)[1]),
-            selectInput("col_hpp","Highest plausible (HPP)",
-                        choices = cols,
-                        selected = grep("Highest|HPP",
-                                        cols, ignore.case = TRUE, value = TRUE)[1]),
+                        choices = c("<none>", cols),
+                        selected = {
+                          hit <- grep("Best|BGP", cols, ignore.case = TRUE, value = TRUE)
+                          if (length(hit) > 0) hit[1] else "<none>"}),
             selectInput("col_AC","Assessment confidence (AC; optional)",
                         choices = c("<none>", cols),
                         selected = {
@@ -287,14 +299,13 @@ register_data <- function(input, output) {
     if (identical(input$col_question, "<none>")) {
       return(NULL)
     }
-    qs <- unique(raw_df()[[input$col_question]])
-    qs <- qs[order(as.numeric(qs))]
+    qs <- sort_questions(raw_df()[[input$col_question]])
     question_choices <- setNames(qs, paste("Question", qs))
     shinyWidgets::virtualSelectInput(
       inputId = "question_multi",
       label = "Questions to display",
       choices = question_choices,
-      selected = qs,
+      selected = NULL,
       multiple = TRUE,
       search = FALSE,
       selectAll = TRUE)

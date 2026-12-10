@@ -1,8 +1,8 @@
 definitions_ui <- function() {
   defs <- list(
-    "Equal-weight mean (EqW)" =
+    "Equal-weight mean" =
       "Pooled estimate calculated by giving all experts equal influence.",
-    "Assessment confidence (AC)" =
+    "Assessment confidence" =
       "A participant's self-reported confidence in their response.",
     "Confidence-weighted mean" =
       "Pooled estimate calculated by weighting participant responses according to their reported assessment confidence.",

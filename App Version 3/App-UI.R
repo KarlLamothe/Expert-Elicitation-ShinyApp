@@ -9,10 +9,9 @@ ui <- fluidPage(useShinyjs(),
       p(class = "text-muted", "Visualize expert estimates, pooled distributions, and elicitation results.",
         style = "margin-bottom:0;")),
   
-  sidebarLayout(
-    sidebar_ui(),
-    mainPanel(width = 9,
-              tabsetPanel(id = "main_tab", type = "pills",
+  sidebarLayout(sidebar_ui(),
+                mainPanel(width = 9,
+                          tabsetPanel(id = "main_tab", type = "pills",
                           tab_expert_ui(),
                           tab_pooled_ui(),
                           tab_cdf_ui(),

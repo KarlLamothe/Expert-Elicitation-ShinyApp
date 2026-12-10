@@ -6,8 +6,7 @@ output:
     number_sections: false
 geometry: margin=2.2cm
 fontsize: 10pt
-colorlinks: true
-linkcolor: NavyBlue
+colorlinks: false
 header-includes:
   - \usepackage[T1]{fontenc}
   - \usepackage[scale=.95]{tgheros}
@@ -15,6 +14,7 @@ header-includes:
   - \usepackage{booktabs}
   - \usepackage{longtable}
   - \usepackage{float}
+  - \usepackage{pdflscape}
   - \usepackage[table]{xcolor}
   - \definecolor{brand}{HTML}{1F5A7A}
   - \definecolor{brandlight}{HTML}{E8F0F5}
@@ -24,10 +24,9 @@ header-includes:
   - \titlespacing*{\section}{0pt}{1.6em}{0.8em}
   - \usepackage{fancyhdr}
   - \pagestyle{fancy}
+  - \renewcommand{\headrulewidth}{0pt}
+  - \fancyfoot[C]{\small\thepage}
   - \fancyhf{}
-  - \fancyhead[L]{\small\color{gray}Expert Elicitation Report}
-  - \fancyhead[R]{\small\color{gray}\thepage}
-  - \renewcommand{\headrulewidth}{0.4pt}
   - \renewcommand{\arraystretch}{1.25}
   - \usepackage{caption}
   - '\captionsetup{font={small,it}, labelfont=bf, skip=6pt}'
@@ -51,7 +50,7 @@ pdf_table <- function(df, digits = 2, ...) {
       digits = digits, linesep = "", format.args = list(big.mark = ","),
       align = c("l", rep("r", ncol(df) - 1))) %>%
     kable_styling(latex_options = c("striped", "repeat_header"),
-                  font_size = 8, stripe_color = "brandlight") %>%
+                  font_size = 9, stripe_color = "brandlight") %>%
     row_spec(0, bold = TRUE, background = "gray!25") %>%
     column_spec(1, width = "5cm")
 }
@@ -61,10 +60,27 @@ rank_table <- function(df, digits = 2) {
   kbl(df, format = "latex", booktabs = TRUE, digits = digits, linesep = "",
       align = c("l", rep("r", ncol(df) - 1))) %>%
     kable_styling(latex_options = c("striped", "scale_down", "hold_position"),
-                  font_size = 8, stripe_color = "gray!12") %>%
+                  font_size = 9, stripe_color = "gray!12") %>%
     row_spec(0, bold = TRUE, background = "gray!25") %>%
     column_spec(1, width = "4cm")
 }
+
+pdf_safe <- function(df) {
+  nm <- names(df)
+  nm <- gsub("\u0394", "Chg", nm)
+  nm <- gsub("Average Assessment confidence", "Mean AC", nm, fixed = TRUE)
+  nm <- gsub("Assessment confidence", "AC", nm, fixed = TRUE)
+  nm <- gsub("Equal-weight mean", "EqW mean", nm, fixed = TRUE)
+  nm <- gsub("AC-weighted mean", "ACW mean", nm, fixed = TRUE)
+  nm <- gsub("First Place Votes", "1st place", nm, fixed = TRUE)
+  nm <- gsub("1st Place Votes", "1st place", nm, fixed = TRUE)
+  names(df) <- nm
+  df[] <- lapply(df, function(x) if (is.character(x))
+    gsub("\u2193", "-", gsub("\u2191", "+", x)) else x)
+  df
+}
+round_cmp <- build_round_comparison(sm)
+rank_cmp  <- build_ranking_comparison(rpt$ranking)
 ```
 
 ```{=latex}
@@ -86,7 +102,6 @@ cat(sprintf(
 ```
 
 \tableofcontents
-\newpage
 
 # Overview
 
@@ -96,7 +111,10 @@ sm %>%
   pdf_table(digits = 0)
 ```
 
+\newpage
+
 ```{r probnum, results='asis', eval=any(sm$Question_Type %in% c("probability","numeric"))}
+cat("\n```{=latex}\n\\begin{landscape}\n```\n")
 cat("\n# Probability and Numeric Questions\n\n")
 for (qt in c("probability", "numeric")) {
   d <- sm %>% filter(Question_Type == qt)
@@ -111,6 +129,7 @@ for (qt in c("probability", "numeric")) {
     pdf_table(digits = if (qt == "probability") 3 else 1) %>%
     cat()
 }
+cat("\n```{=latex}\n\\end{landscape}\n```\n")
 ```
 
 ```{r yesno, results='asis', eval=n_type("yesno") > 0}
@@ -128,6 +147,22 @@ rpt$ranking %>% format_ranking_columns() %>% rank_table(digits = 2) %>% cat()
 ```
 
 \newpage
+
+```{r rounds, results='asis', eval=!is.null(round_cmp) || !is.null(rank_cmp)}
+cat("\n```{=latex}\n\\begin{landscape}\n```\n")
+cat("\n# Round Comparison\n\n")
+if (!is.null(round_cmp)) {
+  cat("\n## Probability and numeric questions\n\n")
+  cat("Change in pooled estimates and assessment confidence, Round 1 to Round 2.\n\n")
+  round_cmp %>% pdf_safe() %>% rank_table(digits = 2) %>% cat()
+}
+if (!is.null(rank_cmp)) {
+  cat("\n## Ranking questions\n\n")
+  cat("Change in rank position and first-place votes, Round 1 to Round 2.\n\n")
+  rank_cmp %>% pdf_safe() %>% rank_table(digits = 2) %>% cat()
+}
+cat("\n```{=latex}\n\\end{landscape}\n```\n")
+```
 
 # Figures
 

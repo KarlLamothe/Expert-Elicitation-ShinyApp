@@ -325,6 +325,11 @@ build_yesno_individuals_plot <- function(df,id_col,
                                          response_col, 
                                          round_col = NULL,
                                          export = FALSE) {
+  if (is.null(response_col) || !response_col %in% names(df)) {
+    return(ggplot() + theme_void() +
+             annotate("text", x = 0, y = 0,
+                      label = "Select a Response column to display this plot."))
+  }
   
   df_plot <- df %>%
     transmute(Participant = .data[[id_col]],
