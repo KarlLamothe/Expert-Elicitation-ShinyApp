@@ -445,22 +445,52 @@ build_ranking_individuals_plot <- function(df,id_col,option_col,
 ###############################################################################
 # Ranking pooled
 ###############################################################################
-build_ranking_pooled_plot <- function(df_summary,
-                                      export = FALSE) {
+build_ranking_pooled_plot <- function(df_summary, export = FALSE) {
+  if (!"Round" %in% names(df_summary)) {
+    df_summary$Round <- "1"
+  }
   
-  df_summary <- df_summary %>%
-    mutate(Question_Round = paste0("Question ", Question, "\nRound ", Round))
+  option_order <- df_summary %>%
+    arrange(Mean_Rank) %>%
+    pull(Option) %>%
+    unique()
   
-  p<- ggplot(df_summary, aes(x = Mean_Rank, y = reorder(Option, Mean_Rank))) +
-    geom_col(fill = "#2A7F62") +
-    labs(x = "Mean Rank", y = NULL)+ 
-    geom_text(aes(label = sprintf("%.2f", Mean_Rank)),colour = "white",  position = position_stack(vjust = 0.5), 
-              fontface = "bold",size = 5) +
+  df_plot <- df_summary %>%
+    mutate(
+      Option = factor(Option, levels = option_order),
+      Question_Round = paste0("Question ", Question, "\nRound ", Round)
+    ) %>%
+    select(Question_Round, Option, Mean_Rank, ACW_Mean_Rank) %>%
+    tidyr::pivot_longer(
+      cols = c(Mean_Rank, ACW_Mean_Rank),
+      names_to = "Method",
+      values_to = "Rank_Value"
+    ) %>%
+    filter(!is.na(Rank_Value)) %>%
+    mutate(
+      Method = factor(
+        Method,
+        levels = c("Mean_Rank", "ACW_Mean_Rank"),
+        labels = c("Equal-weight", "AC-weighted")
+      )
+    )
+  
+  p <- ggplot(df_plot, aes(x = Rank_Value, y = Option, fill = Method)) +
+    geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+    geom_text(
+      aes(label = sprintf("%.2f", Rank_Value)),
+      position = position_dodge(width = 0.8),
+      colour = "white",
+      fontface = "bold",
+      size = 4
+    ) +
+    labs(x = "Mean rank (lower is higher priority)", y = NULL, fill = NULL) +
     coord_flip() +
     facet_wrap(~ Question_Round, ncol = 1)
-
+  
   if (export) {
     p <- p + theme_export_rank
   }
+  
   p
-  }
+}

@@ -399,7 +399,7 @@ The application checks for:
 
 ## Ranking Validation
 
-Ranking questions must contain valid ranks.
+Ranking questions must contain valid ranks. Confidence is **for the participant’s entire ranking**, repeat the same score on every option row, and blank values count as 10.
 
 The application checks for:
 

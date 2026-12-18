@@ -220,7 +220,7 @@ register_reports <- function(input, output, results, plot_results) {
     } else {
       div(class = "result-card ranking-card",
           tagList(h4("Ranking Results"),
-                  p("Overall ranking of alternatives based on pooled expert responses."),
+                  p("Equal-weight and assessment-confidence-weighted mean ranks; lower ranks indicate higher priority."),
                   tableOutput("ranking_summary_table")))
     }
   })
@@ -243,13 +243,27 @@ register_reports <- function(input, output, results, plot_results) {
     
     ranking_tbl %>%
       group_by(Question, across(any_of("Round"))) %>%
-      arrange(Mean_Rank, .by_group = TRUE) %>%
-      mutate(Rank = row_number()) %>%
+      mutate(
+        Equal_Weight_Rank = min_rank(Mean_Rank),
+        AC_Weighted_Rank = if (all(is.na(ACW_Mean_Rank))) {
+          NA_integer_
+        } else {
+          min_rank(ACW_Mean_Rank)
+        }
+      ) %>%
       ungroup() %>%
-      mutate(Mean_Rank = round(Mean_Rank, 2)) %>%
-      select(Question, any_of("Round"), Rank, Option,
-             `Mean Rank` = Mean_Rank,
-             `First Place Votes` = First_Place_Votes)
+      mutate(
+        Mean_Rank = round(Mean_Rank, 2),
+        ACW_Mean_Rank = round(ACW_Mean_Rank, 2)
+      ) %>%
+      select(
+        Question, any_of("Round"), Option,
+        `Equal-weight rank` = Equal_Weight_Rank,
+        `Equal-weight mean rank` = Mean_Rank,
+        `AC-weighted rank` = AC_Weighted_Rank,
+        `AC-weighted mean rank` = ACW_Mean_Rank,
+        `First-place votes` = First_Place_Votes
+      )
   })
   
   # Summary table & download

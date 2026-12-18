@@ -88,7 +88,8 @@ ranking_round1 <- data.frame(Question = 4,
                                       3,1,2,  # P4
                                       3,1,2,  # P5
                                       2,3,1   # P6
-                                      ))
+                                      ),
+                             Assessment_Confidence = rep(c(7, 8, 6, 9, 8, 7), each = 3))
 
 ranking_round2 <- data.frame(
   Question = 4,
@@ -104,7 +105,8 @@ ranking_round2 <- data.frame(
            2,1,3,  # P4
            2,1,3,  # P5
            2,3,1   # P6
-           ))
+           ),
+  Assessment_Confidence = rep(c(8, 8, 7, 9, 9, 8), each = 3))
 
 ############################################################################
 # COMBINE ALL QUESTION TYPES

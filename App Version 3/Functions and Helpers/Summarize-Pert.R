@@ -474,24 +474,100 @@ summarize_question_ranking <- function(df, id_col, option_col, rank_col,
                                        question_type = "ranking") {
   
   df2 <- df %>%
-    transmute(Participant = .data[[id_col]],
-      Option = .data[[option_col]],
-      Rank = as.numeric(.data[[rank_col]]))
+    transmute(
+      Participant = as.character(.data[[id_col]]),
+      Option = as.character(.data[[option_col]]),
+      Rank = as.numeric(.data[[rank_col]])
+    )
+  
+  has_AC <- !is.null(AC_col) && AC_col %in% names(df)
+  
+  if (has_AC) {
+    ac_raw <- df[[AC_col]]
+    ac_reported <- !is.na(ac_raw) &
+      trimws(as.character(ac_raw)) != ""
+    ac <- suppressWarnings(as.numeric(as.character(ac_raw)))
+    ac[!ac_reported] <- 10
+    
+    df2$AC <- ac
+    df2$AC_reported <- ac_reported
+  } else {
+    df2$AC <- NA_real_
+    df2$AC_reported <- FALSE
+  }
+  
+  participant_ac <- df2 %>%
+    group_by(Participant) %>%
+    summarise(
+      AC = first(AC),
+      AC_reported = any(AC_reported),
+      .groups = "drop"
+    )
+  
+  N_AC <- sum(participant_ac$AC_reported)
+  n_participants <- n_distinct(df2$Participant)
+  total_ac <- sum(participant_ac$AC, na.rm = TRUE)
+  
+  AC_available <- N_AC >= 2 &&
+    is.finite(total_ac) &&
+    total_ac > 0
+  
+  AC_unavailable_reason <- if (AC_available) {
+    NA_character_
+  } else if (N_AC < 2) {
+    "fewer_than_two"
+  } else {
+    "all_zero"
+  }
   
   option_summary <- df2 %>%
     group_by(Option) %>%
-    summarise(Mean_Rank = mean(Rank, na.rm = TRUE),
+    summarise(
+      Mean_Rank = mean(Rank, na.rm = TRUE),
+      ACW_Mean_Rank = if (AC_available) {
+        weighted.mean(Rank, w = AC, na.rm = TRUE)
+      } else {
+        NA_real_
+      },
       Median_Rank = median(Rank, na.rm = TRUE),
       Rank_SD = sd(Rank, na.rm = TRUE),
       First_Place_Votes = sum(Rank == 1, na.rm = TRUE),
-      Last_Place_Votes  = sum(Rank == max(Rank, na.rm = TRUE), na.rm = TRUE),
+      Last_Place_Votes = sum(
+        Rank == max(Rank, na.rm = TRUE),
+        na.rm = TRUE
+      ),
       .groups = "drop"
+    ) %>%
+    mutate(
+      AC_available = AC_available,
+      N_AC = N_AC,
+      AC_Response_Rate = if (n_participants > 0) {
+        N_AC / n_participants
+      } else {
+        NA_real_
+      },
+      AC_unavailable_reason = AC_unavailable_reason
     ) %>%
     arrange(Mean_Rank)
   
-  summary_tbl <- tibble(Question = question_label,
-                        Question_Type = question_type,
-                        N_Participants = n_distinct(df2$Participant))
+  summary_tbl <- tibble(
+    Question = question_label,
+    Question_Type = question_type,
+    N_Participants = n_participants,
+    N_AC = N_AC,
+    AC_Response_Rate = if (n_participants > 0) {
+      N_AC / n_participants
+    } else {
+      NA_real_
+    },
+    AC_available = AC_available,
+    AC_unavailable_reason = AC_unavailable_reason
+  )
   
-  list(summary = summary_tbl, option_summary = option_summary)
+  list(
+    summary = summary_tbl,
+    option_summary = option_summary,
+    AC_available = AC_available,
+    AC_unavailable_reason = AC_unavailable_reason
+  )
 }

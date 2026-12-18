@@ -403,6 +403,34 @@ validate_elicitation_data <- function(df, id_col, question_col, lpp_col, bgp_col
     if (nrow(dup_ranks) > 0) {
       problems <- c(problems, "A participant cannot assign the same rank more than once.")
     }
+    
+    if (!is.null(AC_col) &&
+        !identical(AC_col, "<none>") &&
+        AC_col %in% names(df)) {
+      inconsistent_ac <- ranking_df %>%
+        mutate(AC_effective = ifelse(
+          is.na(AC_raw) | trimws(as.character(AC_raw)) == "",
+          10,
+          AC
+        )) %>%
+        group_by(Question, Round, Participant) %>%
+        summarise(
+          n_values = n_distinct(AC_effective),
+          .groups = "drop"
+        ) %>%
+        filter(n_values > 1)
+      
+      if (nrow(inconsistent_ac) > 0) {
+        problems <- c(
+          problems,
+          paste(
+            "Assessment confidence must be the same on every option row",
+            "for each participant, question, and round."
+          )
+        )
+      }
+    }
+    
   }
     
   # Return validation result
@@ -554,11 +582,17 @@ summary_labels <- c(
 # ranking_labels
 # Same idea for the ranking summary table.
 ranking_labels <- c(
-  "Mean rank"         = "Mean_Rank",
-  "Median rank"       = "Median_Rank",
-  "Rank SD"           = "Rank_SD",
+  "Equal-weight mean rank" = "Mean_Rank",
+  "AC-weighted mean rank" = "ACW_Mean_Rank",
+  "Median rank" = "Median_Rank",
+  "Rank SD" = "Rank_SD",
   "First-place votes" = "First_Place_Votes",
-  "Last-place votes"  = "Last_Place_Votes")
+  "Last-place votes" = "Last_Place_Votes",
+  "Assessment confidence available" = "AC_available",
+  "Participants reporting confidence" = "N_AC",
+  "Assessment confidence response rate" = "AC_Response_Rate",
+  "Confidence weighting unavailable reason" = "AC_unavailable_reason"
+)
 
 # format_summary_columns() / format_ranking_columns()
 # Apply the lookups with rename(any_of()). Columns that aren't in the data
@@ -705,35 +739,87 @@ build_round_comparison <- function(summ) {
 # unless rounds "1" and "2" both exist.
 build_ranking_comparison <- function(ranking_tbl) {
   if (is.null(ranking_tbl) || nrow(ranking_tbl) == 0 ||
-      !"Round" %in% names(ranking_tbl)) return(NULL)
-  if (!all(c("1", "2") %in% unique(as.character(ranking_tbl$Round)))) return(NULL)
+      !"Round" %in% names(ranking_tbl)) {
+    return(NULL)
+  }
+  
+  if (!all(c("1", "2") %in% unique(as.character(ranking_tbl$Round)))) {
+    return(NULL)
+  }
   
   ranking_tbl <- ranking_tbl %>%
     arrange(Question, Round, Mean_Rank) %>%
     group_by(Question, Round) %>%
-    mutate(Rank_Position = row_number()) %>%
+    mutate(
+      EqW_Position = min_rank(Mean_Rank),
+      ACW_Position = if (all(is.na(ACW_Mean_Rank))) {
+        NA_integer_
+      } else {
+        min_rank(ACW_Mean_Rank)
+      }
+    ) %>%
     ungroup()
   
-  r1 <- ranking_tbl %>% filter(as.character(Round) == "1") %>%
-    select(Question, Option, Rank_R1 = Rank_Position,
-           Mean_Rank_R1 = Mean_Rank, First_Place_R1 = First_Place_Votes)
-  r2 <- ranking_tbl %>% filter(as.character(Round) == "2") %>%
-    select(Question, Option, Rank_R2 = Rank_Position,
-           Mean_Rank_R2 = Mean_Rank, First_Place_R2 = First_Place_Votes)
+  r1 <- ranking_tbl %>%
+    filter(as.character(Round) == "1") %>%
+    select(
+      Question, Option,
+      EqW_Rank_R1 = EqW_Position,
+      EqW_Mean_Rank_R1 = Mean_Rank,
+      ACW_Rank_R1 = ACW_Position,
+      ACW_Mean_Rank_R1 = ACW_Mean_Rank,
+      First_Place_R1 = First_Place_Votes
+    )
+  
+  r2 <- ranking_tbl %>%
+    filter(as.character(Round) == "2") %>%
+    select(
+      Question, Option,
+      EqW_Rank_R2 = EqW_Position,
+      EqW_Mean_Rank_R2 = Mean_Rank,
+      ACW_Rank_R2 = ACW_Position,
+      ACW_Mean_Rank_R2 = ACW_Mean_Rank,
+      First_Place_R2 = First_Place_Votes
+    )
   
   left_join(r1, r2, by = c("Question", "Option")) %>%
-    mutate(`Δ Rank` = case_when(
-      Rank_R2 < Rank_R1 ~ paste0("↑", Rank_R1 - Rank_R2),
-      Rank_R2 > Rank_R1 ~ paste0("↓", Rank_R2 - Rank_R1), TRUE ~ "-"),
-      `Δ Mean Rank (R2-R1)` = round(Mean_Rank_R2 - Mean_Rank_R1, 2),
-      `Δ First Place Votes` = First_Place_R2 - First_Place_R1) %>%
-    select(Question, Option,
-           `Rank (R1)` = Rank_R1, `Rank (R2)` = Rank_R2, `Δ Rank`,
-           `Mean Rank (R1)` = Mean_Rank_R1, `Mean Rank (R2)` = Mean_Rank_R2,
-           `Δ Mean Rank (R2-R1)`,
-           `1st Place Votes (R1)` = First_Place_R1,
-           `1st Place Votes (R2)` = First_Place_R2, `Δ First Place Votes`) %>%
-    arrange(Question, `Rank (R2)`)
+    mutate(
+      `Δ Equal-weight rank` = case_when(
+        EqW_Rank_R2 < EqW_Rank_R1 ~ paste0("↑", EqW_Rank_R1 - EqW_Rank_R2),
+        EqW_Rank_R2 > EqW_Rank_R1 ~ paste0("↓", EqW_Rank_R2 - EqW_Rank_R1),
+        TRUE ~ "-"
+      ),
+      `Δ AC-weighted rank` = case_when(
+        is.na(ACW_Rank_R1) | is.na(ACW_Rank_R2) ~ "Unavailable",
+        ACW_Rank_R2 < ACW_Rank_R1 ~ paste0("↑", ACW_Rank_R1 - ACW_Rank_R2),
+        ACW_Rank_R2 > ACW_Rank_R1 ~ paste0("↓", ACW_Rank_R2 - ACW_Rank_R1),
+        TRUE ~ "-"
+      ),
+      `Δ Equal-weight mean rank (R2-R1)` =
+        round(EqW_Mean_Rank_R2 - EqW_Mean_Rank_R1, 2),
+      `Δ AC-weighted mean rank (R2-R1)` =
+        round(ACW_Mean_Rank_R2 - ACW_Mean_Rank_R1, 2),
+      `Δ First Place Votes` = First_Place_R2 - First_Place_R1
+    ) %>%
+    select(
+      Question, Option,
+      `Equal-weight rank (R1)` = EqW_Rank_R1,
+      `Equal-weight rank (R2)` = EqW_Rank_R2,
+      `Δ Equal-weight rank`,
+      `AC-weighted rank (R1)` = ACW_Rank_R1,
+      `AC-weighted rank (R2)` = ACW_Rank_R2,
+      `Δ AC-weighted rank`,
+      `Equal-weight mean rank (R1)` = EqW_Mean_Rank_R1,
+      `Equal-weight mean rank (R2)` = EqW_Mean_Rank_R2,
+      `Δ Equal-weight mean rank (R2-R1)`,
+      `AC-weighted mean rank (R1)` = ACW_Mean_Rank_R1,
+      `AC-weighted mean rank (R2)` = ACW_Mean_Rank_R2,
+      `Δ AC-weighted mean rank (R2-R1)`,
+      `First-place votes (R1)` = First_Place_R1,
+      `First-place votes (R2)` = First_Place_R2,
+      `Δ First Place Votes`
+    ) %>%
+    arrange(Question, `Equal-weight rank (R2)`)
 }
 
 # Removes rows where the weighted curve is NA (AC weighting unavailable for
