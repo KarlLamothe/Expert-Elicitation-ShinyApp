@@ -104,6 +104,13 @@ register_analysis <- function(input, raw_df, question_metadata) {
 
     qs <- sort_questions(df[[q_col]])
     
+    seed <- input$simulation_seed
+    seed_ok <- length(seed) == 1L && !is.na(seed) && is.finite(seed) &&
+      seed == floor(seed) && seed >= 0 && seed <= .Machine$integer.max
+    
+    validate(need(seed_ok,
+                  "Simulation seed must be a whole number from 0 to 2147483647."))
+    
     # Lookup table used to dispatch each question to the appropriate
     # analysis workflow (probability, numeric, yes/no, ranking).
     question_types <- question_metadata()
@@ -162,7 +169,7 @@ register_analysis <- function(input, raw_df, question_metadata) {
             AC_col = AC_col_val,
             lambda = input$lambda,
             Nsim = input$Nsim,
-            seed = NULL,
+            seed = as.integer(seed),
             question_label = as.character(q),
             question_type = q_type)
           
@@ -224,7 +231,7 @@ register_analysis <- function(input, raw_df, question_metadata) {
               AC_col = AC_col_val,
               lambda = input$lambda,
               Nsim = input$Nsim,
-              seed = NULL,
+              seed = as.integer(seed),
               question_label = as.character(q),
               question_type = q_type)
             
@@ -444,6 +451,9 @@ register_analysis <- function(input, raw_df, question_metadata) {
       dens_mix_w_all <- add_question_round(dens_mix_w_all, question_round_levels)
       dens_ind_all  <- add_question_round(dens_ind_all, question_round_levels)
     }
+    
+    summary_all <- summary_all %>%
+      mutate(Seed = as.integer(seed), .before = 1)
     
     #############################################################################
     # Return standardized analysis object.

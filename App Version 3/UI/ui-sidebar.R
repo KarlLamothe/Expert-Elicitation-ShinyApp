@@ -50,7 +50,12 @@ sidebar_ui <- function() {
                                 numericInput("lambda", NULL, value = 4, min = 1, step = 1)),
                         tagList(tags$label("Mixture draws",
                                            info_tip("Number of Monte Carlo samples used when estimating summary statistics from the pooled distributions. Larger values reduce simulation variability.")),
-                                numericInput("Nsim", NULL, value = 10000, min = 1000, step = 1000))))),
+                                numericInput("Nsim", NULL, value = 10000, min = 1000, step = 1000)),
+                        tagList(tags$label("Simulation seed",
+                                           info_tip("Use the same seed, data, and settings to reproduce simulated summaries.")),
+                                numericInput("simulation_seed", NULL, value = 12345,
+                                             min = 0, max = 2147483647, step = 1)
+                        )))),
     
     conditionalPanel(
       condition = "input.main_tab == 'expert'",

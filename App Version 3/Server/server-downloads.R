@@ -160,7 +160,8 @@ register_downloads <- function(input, output, results, raw_df,
                     `Equal-weight No (%)`            = round(100 * EqW_No, 1),
                     `Confidence-weighted Yes (%)`    = round(100 * ACW_Yes, 1),
                     `Confidence-weighted No (%)`     = round(100 * ACW_No, 1),
-                    `Average assessment confidence`  = round(Mean_AC, 1)) %>%
+                    `Average assessment confidence`  = round(Mean_AC, 1),
+                    `Simulation seed`                = Seed) %>%
           rename(any_of(c("Question text" = "Question_Text")))
         write_csv(yesno_export, file.path(outdir, "yesno_results.csv"))
       }
@@ -185,6 +186,7 @@ register_downloads <- function(input, output, results, raw_df,
             version   = "3.0.0",
             lambda    = r$summaries$Lambda[!is.na(r$summaries$Lambda)][1],
             nsim      = r$summaries$Nsim[!is.na(r$summaries$Nsim)][1]),
+          seed      = as.integer(input$simulation_seed),
           summaries = r$summaries,
           ranking   = r$ranking_summary_all,
           dims      = dims,

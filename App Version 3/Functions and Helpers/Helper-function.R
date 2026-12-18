@@ -180,6 +180,23 @@ validate_elicitation_data <- function(df, id_col, question_col, lpp_col, bgp_col
       problems <- c(problems, paste0(label, ": Elicitation round is missing."))
     }
 
+    if (!is.null(AC_col) &&
+        !identical(AC_col, "<none>") &&
+        AC_col %in% names(df)) {
+      AC_raw <- check_df$AC_raw[i]
+      AC <- check_df$AC[i]
+      if (!is.na(AC_raw) &&
+          trimws(as.character(AC_raw)) != "") {
+        if (is.na(AC)) {
+          problems <- c(problems, paste0(
+            label, ": Assessment confidence must be numeric or left blank."))
+        } else if (AC < 0 || AC > 10) {
+          problems <- c(problems, paste0(
+            label, ": Assessment confidence must be between 0 and 10."))
+        }
+      }
+    }
+    
     # Yes/No questions
     if (question_type == "yesno") {
       response <- trimws(tolower(as.character(check_df$Response[i])))
@@ -312,30 +329,6 @@ validate_elicitation_data <- function(df, id_col, question_col, lpp_col, bgp_col
                         paste0(label, ": Best-guess value (",
                                bgp, ") must fall between the lowest plausible value (",
                                lpp, ") and highest plausible value (", hpp,")."))
-        }
-      }
-    }
-      
-    # -----------------------------------------------------------------------
-    # Assessment confidence
-    # -----------------------------------------------------------------------
-    
-    if (!is.null(AC_col) &&
-        !identical(AC_col, "<none>") &&
-        AC_col %in% names(df)) {
-      
-      AC_raw <- check_df$AC_raw[i]
-      AC <- check_df$AC[i]
-      
-      # Missing AC is allowed and will be interpreted as 10
-      if (!is.na(AC_raw) &&
-          trimws(as.character(AC_raw)) != "") {
-        
-        if (is.na(AC)) {
-          problems <- c(problems, paste0(label, ": Assessment confidence must be numeric or left blank."))
-          
-        } else if (AC < 0 || AC > 10) {
-          problems <- c(problems, paste0(label, ": Assessment confidence must be between 0 and 10."))
         }
       }
     }
@@ -555,7 +548,8 @@ summary_labels <- c(
   "Lowest plausible estimate (any expert)"          = "Hard_Union_LPP",
   "Highest plausible estimate (any expert)"         = "Hard_Union_HPP",
   "PERT lambda"                                     = "Lambda",
-  "Simulations"                                     = "Nsim")
+  "Simulations"                                     = "Nsim",
+  "Simulation seed"                                 = "Seed")
 
 # ranking_labels
 # Same idea for the ranking summary table.
@@ -583,7 +577,7 @@ summary_groups <- list(
                                                   "AC_unavailable_reason"),
   "Yes / No responses"                        = c("Yes_Count", "No_Count", "EqW_Yes", "EqW_No",
                                                   "ACW_Yes", "ACW_No"),
-  "Elicitation settings"                      = c("Hard_Union_LPP", "Hard_Union_HPP", "Lambda", "Nsim"))
+  "Elicitation settings"                      = c("Hard_Union_LPP", "Hard_Union_HPP", "Lambda", "Nsim", "Seed"))
 
 # split_summary_tables()
 # Splits the wide summary into one table per group in summary_groups. Each

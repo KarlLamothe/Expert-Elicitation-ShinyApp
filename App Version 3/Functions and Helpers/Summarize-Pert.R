@@ -405,13 +405,22 @@ summarize_question_yesno <- function(df, id_col, response_col, AC_col = NULL,
   if (!is.null(AC_col) &&
       AC_col %in% names(df)) {
     AC <- suppressWarnings(as.numeric(df[[AC_col]]))
-    AC[is.na(AC)] <- 10
-    valid_ac <- !is.na(response_bin)
-    AC_available <- sum(valid_ac) >= 2
+    AC_reported <- !is.na(AC)
+    AC[!AC_reported] <- 10
   } else {
     AC <- rep(NA_real_, nrow(df))
+    AC_reported <- rep(FALSE, nrow(df))
+  }
     valid_ac <- !is.na(response_bin)
-    AC_available <- FALSE
+    N_AC <- sum(valid_ac & AC_reported)
+    total_ac <- sum(AC[valid_ac], na.rm = TRUE)
+    AC_available <- N_AC >= 2 && is.finite(total_ac) && total_ac > 0
+    AC_unavailable_reason <- if (AC_available) {
+      NA_character_
+    } else if (N_AC < 2) {
+      "fewer_than_two"
+    } else {
+      "all_zero"
   }
   
   # Equal-weight pooling
@@ -433,10 +442,28 @@ summarize_question_yesno <- function(df, id_col, response_col, AC_col = NULL,
                         ACW_No = if (is.na(p_yes_ac)) NA_real_ else 1 - p_yes_ac,
                         Yes_Count = sum(response_bin == 1, na.rm = TRUE),
                         No_Count = sum(response_bin == 0, na.rm = TRUE),
-                        Mean_AC = mean(AC, na.rm = TRUE),
-                        Median_AC = median(AC, na.rm = TRUE),
-                        N_Participants = n_participants)
-  list(summary = summary_tbl)
+                        Mean_AC = if (any(valid_ac & AC_reported)) {
+                          mean(AC[valid_ac], na.rm = TRUE)
+                        } else {
+                          NA_real_
+                        },
+                        Median_AC = if (any(valid_ac & AC_reported)) {
+                          median(AC[valid_ac], na.rm = TRUE)
+                        } else {
+                          NA_real_
+                        },
+                        N_Participants = n_participants,
+                        N_AC = N_AC,
+                        AC_Response_Rate = if (n_participants > 0) {
+                          N_AC / n_participants
+                        } else {
+                          NA_real_
+                        },
+                        AC_available = AC_available,
+                        AC_unavailable_reason = AC_unavailable_reason)
+  list(summary = summary_tbl,
+       AC_available = AC_available,
+       AC_unavailable_reason = AC_unavailable_reason)
 }
 
 ###############################################################################

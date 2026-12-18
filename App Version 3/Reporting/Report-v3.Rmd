@@ -93,10 +93,10 @@ rank_cmp  <- build_ranking_comparison(rpt$ranking)
 ```{r meta, results='asis'}
 cat(sprintf(
 "\\begin{tcolorbox}[colback=brandlight, colframe=brandlight, arc=3pt]
-\\textbf{Generated:} %s \\quad \\textbf{App version:} %s\\\\
+\\textbf{Generated:} %s \\quad \\textbf{App version:} %s \\quad \\textbf{Seed:} %s\\\\
 \\textbf{Questions:} %d \\quad \\textbf{Pooling:} linear opinion pool, PERT $\\lambda$ = %s, %s simulations
 \\end{tcolorbox}\n",
-  rpt$metadata$generated, rpt$metadata$version,
+  rpt$metadata$generated, rpt$metadata$version, rpt$metadata$seed,
   dplyr::n_distinct(sm$Question), rpt$metadata$lambda,
   format(rpt$metadata$nsim, big.mark = ",")))
 ```

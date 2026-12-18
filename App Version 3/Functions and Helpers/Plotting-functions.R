@@ -372,6 +372,11 @@ build_yesno_individuals_plot <- function(df,id_col,
 build_yesno_plot <- function(summary_df,
                              export = FALSE) {
   
+  if (!"Round" %in% names(summary_df)) {
+    summary_df <- summary_df %>%
+      mutate(Round = "1")
+  }
+  
   df_plot <- summary_df %>%
     select(Question, Round, EqW_Yes, EqW_No, ACW_Yes, ACW_No) %>%
     tidyr::pivot_longer(cols = c(EqW_Yes, EqW_No, ACW_Yes, ACW_No),
@@ -383,7 +388,8 @@ build_yesno_plot <- function(summary_df,
   
   p <- ggplot(df_plot, aes(x = Method, y = Proportion, fill = Response)) +
     geom_col(width = 0.7, position = "fill") +
-    geom_text(aes(label = scales::percent(Proportion, accuracy = 1)),
+    geom_text(aes(label = ifelse(Proportion > 0,
+                                 scales::percent(Proportion, accuracy = 1),"")),
               position = position_stack(vjust = 0.5), colour = "white",
               fontface = "bold", size=5)+
     scale_y_continuous(limits = c(0, 1), labels = scales::percent) +
