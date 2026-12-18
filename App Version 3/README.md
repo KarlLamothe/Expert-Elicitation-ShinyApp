@@ -600,7 +600,7 @@ The application calculates:
 - rank standard deviation; and
 - pooled ordering.
 
-Lower mean rank indicates higher priority.
+Results include equal-weight mean rank and AC-weighted mean rank when available; lower ranks indicate higher priority
 
 ---
 

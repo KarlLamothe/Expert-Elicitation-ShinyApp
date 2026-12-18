@@ -121,3 +121,31 @@ testthat::test_that("summary CSV retains the simulation seed", {
   
   testthat::expect_equal(result[["Simulation seed"]], 12345)
 })
+
+testthat::test_that("ranking summaries include equal and AC-weighted mean ranks", {
+  ranking <- data.frame(
+    Participant = c("P1", "P1", "P2", "P2"),
+    Option = c("A", "B", "A", "B"),
+    Rank = c(1, 2, 2, 1),
+    AC = c(9, 9, 1, 1)
+  )
+  
+  result <- summarize_question_ranking(
+    ranking,
+    id_col = "Participant",
+    option_col = "Option",
+    rank_col = "Rank",
+    AC_col = "AC"
+  )
+  options <- result$option_summary
+  
+  testthat::expect_equal(
+    options$Mean_Rank[options$Option == "A"], 1.5
+  )
+  testthat::expect_equal(
+    options$ACW_Mean_Rank[options$Option == "A"], 1.1
+  )
+  testthat::expect_equal(
+    options$ACW_Mean_Rank[options$Option == "B"], 1.9
+  )
+})

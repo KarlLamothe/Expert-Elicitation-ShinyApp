@@ -477,13 +477,11 @@ build_ranking_pooled_plot <- function(df_summary, export = FALSE) {
   
   p <- ggplot(df_plot, aes(x = Rank_Value, y = Option, fill = Method)) +
     geom_col(position = position_dodge(width = 0.8), width = 0.7) +
-    geom_text(
-      aes(label = sprintf("%.2f", Rank_Value)),
-      position = position_dodge(width = 0.8),
-      colour = "white",
-      fontface = "bold",
-      size = 4
-    ) +
+    geom_text(aes(x = Rank_Value / 2, label = sprintf("%.2f", Rank_Value)),
+              position = position_dodge(width = 0.8),
+              colour = "white", fontface = "bold", size = 4) +
+    scale_fill_manual(values = c("Equal-weight" = "#245674", 
+                                 "AC-weighted" = "#D55E00")) +
     labs(x = "Mean rank (lower is higher priority)", y = NULL, fill = NULL) +
     coord_flip() +
     facet_wrap(~ Question_Round, ncol = 1)

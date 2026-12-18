@@ -920,9 +920,9 @@ ranking_cards <- function(rank_tbl, s) {
     tagList(
       round_heading(r),
       fluidRow(
-        summary_card(top$Option, "Top-ranked option", size = 22),
+        summary_card(top$Option, "Top-ranked option (equal-weight)", size = 22),
         summary_card(sprintf("%.2f", top$Mean_Rank),
-                     "Mean rank of top option (1 = best)"),
+          "Equal-weight mean rank of top option (1 = best)"),
         summary_card(paste0(top$First_Place_Votes, " of ", n), "First-place votes"),
         summary_card(n, "Experts")))
   })

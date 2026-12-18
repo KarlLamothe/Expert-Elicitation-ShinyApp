@@ -184,4 +184,4 @@ Each expert's lowest plausible, best guess and highest plausible values define a
 PERT-beta distribution. Distributions are combined with an equal-weight linear
 opinion pool (EqW) and, where assessment confidence (AC) is available, an
 AC-weighted pool (ACW). Yes/No questions report the proportion of "Yes" responses.
-Ranking questions report mean rank per option.
+Ranking questions include equal-weight mean rank and AC-weighted mean rank when available.
